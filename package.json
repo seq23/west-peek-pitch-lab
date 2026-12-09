@@ -16,7 +16,7 @@
     "env:local:from-vault": "node scripts/env/restore-local-env-from-vault.mjs",
     "env:local:from-vault:force": "node scripts/env/restore-local-env-from-vault.mjs --force",
     "build": "node scripts/build-static-app.mjs && node scripts/validate-browser-runtime-bundle.mjs",
-    "test:domain": "node tests/domain/phase2-contracts.mjs && node tests/domain/phase3-contracts.mjs && node tests/domain/phase4-contracts.mjs && node tests/domain/phase5-contracts.mjs && node tests/domain/phase6-contracts.mjs && node tests/domain/phase7-contracts.mjs && node tests/domain/phase9a-contracts.mjs && node tests/domain/phase9b-contracts.mjs && node tests/domain/phase9b1-contracts.mjs && node tests/domain/paid-endpoint-guard-contracts.mjs",
+    "test:domain": "node tests/domain/phase2-contracts.mjs && node tests/domain/phase3-contracts.mjs && node tests/domain/phase4-contracts.mjs && node tests/domain/phase5-contracts.mjs && node tests/domain/phase6-contracts.mjs && node tests/domain/phase7-contracts.mjs && node tests/domain/phase9a-contracts.mjs && node tests/domain/phase9b-contracts.mjs && node tests/domain/phase9b1-contracts.mjs && node tests/domain/paid-endpoint-guard-contracts.mjs && npm run -s model-plan:check",
     "smoke:routes": "node scripts/route-smoke.mjs",
     "smoke:visual": "node scripts/visual-smoke.mjs",
     "validate:phase4": "node scripts/validate-phase4.mjs",
@@ -103,10 +103,12 @@
     "validate:browser-runtime-bundle": "node scripts/validate-browser-runtime-bundle.mjs",
     "diagnostics:prune": "node scripts/prune-browser-diagnostics.mjs",
     "validate:ci-workflow-contract": "node scripts/validate-ci-workflow-contract.mjs",
-    "validate:site-form-intake": "node tests/domain/site-form-intake-contracts.mjs"
+    "validate:site-form-intake": "node tests/domain/site-form-intake-contracts.mjs",
+    "model-plan:check": "node node_modules/search-loop/bin/model-call-check.mjs --allow model-plan.allow.json"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0",
-    "js-yaml": "^5.4.1"
+    "js-yaml": "^5.4.1",
+    "search-loop": "github:seq23/search-loop#v1.22.0"
   }
 }

@@ -1,0 +1,8 @@
+{
+  "allow": [
+    { "glob": "src/server/ai/geminiProvider.mjs", "group": "B", "reason": "public Pitch Lab story card (customer product runtime): a founder's pitch answers go to Gemini on the Pages project's own GEMINI_API_KEY, model from the GEMINI_MODEL secret; moving it onto the plan changes what founders get and where their text goes; pending her ruling" },
+    { "glob": "src/server/ai/openaiProvider.mjs", "group": "B", "reason": "fallback for the same story card on the Pages project's own OPENAI_API_KEY, model from the OPENAI_MODEL secret; pending her ruling with the Gemini route above" },
+    { "glob": "config/env.registry.json", "group": "D", "reason": "env registry: names each variable's default model and base URL for the validators, calls nothing" },
+    { "glob": "tests/domain/*.mjs", "group": "D", "reason": "domain contract tests: stubbed fetch and fake keys for the router and providers" }
+  ]
+}
