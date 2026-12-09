@@ -1,0 +1,99 @@
+{
+  "_comment": "Product facts the rendered pages must match. Read by tests/domain/product-offer-facts-contracts.mjs. To change a fact, change it here AND get the owner's yes; to remove a feature, move it to removedFeatures with ownerYes filled in (who, date, her/his words).",
+  "productName": "West Peek Pitch Lab",
+  "featureName": "Pitch Practice with Scooter",
+  "artifactName": "Founder Story Card",
+  "author": {
+    "name": "AI Scooter",
+    "inspiredBy": "Scooter Taylor",
+    "mustSayNotHuman": "not the real-time human Scooter"
+  },
+  "turnaroundText": "About 5–7 minutes",
+  "workflowCap": {
+    "practiceQuestions": 8,
+    "howItWorksStages": 4,
+    "homeSteps": 3
+  },
+  "freeExtraBlueprint": {
+    "allowed": false,
+    "bannedWords": [
+      "free card",
+      "free blueprint",
+      "bonus card",
+      "extra card",
+      "extra blueprint",
+      "second card",
+      "another card",
+      "unlimited cards"
+    ]
+  },
+  "approvedFeatures": [
+    {
+      "id": "ai-scooter-coach",
+      "marker": "AI Scooter",
+      "routes": [
+        "/",
+        "/how-it-works"
+      ]
+    },
+    {
+      "id": "founder-story-card",
+      "marker": "Founder Story Card",
+      "routes": [
+        "/",
+        "/how-it-works",
+        "/story-card"
+      ]
+    },
+    {
+      "id": "one-line-pitch",
+      "marker": "A sharper one-line pitch",
+      "routes": [
+        "/"
+      ]
+    },
+    {
+      "id": "spoken-practice",
+      "marker": "Practice Out Loud",
+      "routes": [
+        "/how-it-works"
+      ]
+    },
+    {
+      "id": "private-by-default",
+      "marker": "Private until you choose to share",
+      "routes": [
+        "/"
+      ]
+    },
+    {
+      "id": "consented-share",
+      "marker": "Choose whether to share",
+      "routes": [
+        "/how-it-works"
+      ]
+    },
+    {
+      "id": "no-account-wall",
+      "marker": "No account wall",
+      "routes": [
+        "/how-it-works"
+      ]
+    },
+    {
+      "id": "optional-deck",
+      "marker": "A deck is optional",
+      "routes": [
+        "/how-it-works"
+      ]
+    },
+    {
+      "id": "delete-my-info",
+      "marker": "Delete / Update My Info",
+      "routes": [
+        "/"
+      ]
+    }
+  ],
+  "removedFeatures": []
+}
