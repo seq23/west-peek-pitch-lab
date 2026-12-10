@@ -66,6 +66,14 @@ assert.ok((providers.match(/<a href="https:\/\/[^"]+"/g) || []).length >= 5, '/p
 assert.ok(/data-policy-updated="\d{4}-\d{2}-\d{2}"/.test(providers), '/privacy change is not dated');
 assert.ok(/\btrain\b/i.test(toText(providers)) && /confidential/i.test(toText(providers)), '/privacy does not explain training or the confidential-information warning');
 
+// The server hop and the one-hour summary cache (SCRIPT_TTL_SECONDS in paidEndpointGuard.mjs) are disclosed.
+const ttl = Number(/const SCRIPT_TTL_SECONDS = ([\d* ]+);/.exec(fs.readFileSync(path.join(root, "src/server/security/paidEndpointGuard.mjs"), "utf8"))?.[1].split("*").reduce((a, b) => a * Number(b), 1));
+const retention = /<p data-server-retention>([\s\S]*?)<\/p>/.exec(providers)?.[1] || "";
+assert.ok(/server/i.test(retention) && /summary/i.test(retention), "/privacy does not disclose the server hop and kept summary");
+assert.ok(ttl === 3600 && /one hour/i.test(retention), `/privacy retention wording does not match SCRIPT_TTL_SECONDS (${ttl}s)`);
+const cacheTtl = Number(/const CACHE_TTL_SECONDS = ([\d* ]+);/.exec(fs.readFileSync(path.join(root, "src/server/security/paidEndpointGuard.mjs"), "utf8"))?.[1].split("*").reduce((x, y) => x * Number(y), 1));
+assert.ok(cacheTtl === 7 * 86400 && /seven days/i.test(retention), `/privacy render-cache wording does not match CACHE_TTL_SECONDS (${cacheTtl}s)`);
+
 // 4. Still-true local camera claim kept.
 assert.ok(/recording stays in your browser/i.test(toText(storyHtml)), 'local camera practice claim disappeared from /story-card');
 
