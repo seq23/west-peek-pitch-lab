@@ -28,7 +28,7 @@ export function renderScooterStage(route, { lobby = false } = {}) {
         </div>
       </div>
       <div class="scooter-stage-content">
-        <div class="scooter-stage-kicker"><span>Private coaching room</span><span>${escapeAttribute(moment.label)}</span></div>
+        <div class="scooter-stage-kicker"><span>Coaching room</span><span>${escapeAttribute(moment.label)}</span></div>
         <h2 id="${titleId}">Make the story easier to repeat.</h2>
         <p class="scooter-transcript" data-scooter-companion-script>${moment.script}</p>
         <p class="scooter-boundary">AI Scooter is an AI pitch-practice coach—not a live human reviewer or investment committee.</p>
@@ -44,7 +44,7 @@ export function renderSessionFrame({ route, eyebrow, title, description, progres
       ${renderScooterStage(route)}
       <div class="session-context-bar" aria-label="Session context">
         <div><span class="eyebrow">${eyebrow}</span><h1>${title}</h1></div>
-        <div class="session-context-meta"><span>${progress}</span><span>Private until you choose to share</span></div>
+        <div class="session-context-meta"><span>${progress}</span><span>Shared with West Peek only if you choose</span></div>
         <p>${description}</p>
       </div>
       ${content}

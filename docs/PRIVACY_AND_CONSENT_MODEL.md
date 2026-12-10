@@ -8,6 +8,8 @@ West Peek Pitch Lab must give value before asking for relationship or data shari
 
 Founder practice may be anonymous. Sharing with West Peek is optional and must be explicit.
 
+**AI providers (2026-12-09, owner ruling: training is acceptable once founders are told):** generating the AI Founder Story Card sends the answers to Google Gemini (OpenAI as backup), and the final summary to the avatar video service. These providers may keep and train on the text. Pitch Lab never calls answers "private": it says West Peek receives them only on share, shows the provider notice above the Generate button, and names the providers with their terms on /privacy. Guard: `tests/domain/ai-provider-notice-contracts.mjs`.
+
 ## 2. Consent States
 
 | State | Meaning | Network OS handoff allowed? |

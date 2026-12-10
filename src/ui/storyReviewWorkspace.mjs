@@ -10,7 +10,8 @@ export function renderStoryReviewWorkspace() {
       <section class="ai-review-panel" aria-labelledby="ai-card-title">
         <div class="workspace-heading"><p class="eyebrow">Scooter review</p><h2 id="ai-card-title">Sharpen the finished story.</h2><p>${DISCLOSURES.storyCard}</p><p class="media-order-note">Text appears first. Scooter’s talking summary follows when available, without blocking the written card.</p></div>
         <div class="next-action-card"><strong>Next step</strong><span>Generate the AI-enhanced Founder Story Card after all required practice answers are complete.</span></div>
-        <div class="actions"><button type="button" class="button primary" data-generate-ai-card>Generate my Founder Story Card</button></div>
+        <div class="ai-provider-notice" role="note" id="ai-provider-notice" data-ai-provider-notice><strong>${DISCLOSURES.aiProviderNoticeTitle}</strong><p>${DISCLOSURES.aiProviderNotice}</p><a href="/privacy">Which services, and their terms</a></div>
+        <div class="actions"><button type="button" class="button primary" aria-describedby="ai-provider-notice" data-generate-ai-card>Generate my Founder Story Card</button></div>
         <div data-turnstile-slot></div>
         <div data-ai-story-card-root></div>
       </section>
