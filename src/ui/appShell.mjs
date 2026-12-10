@@ -15,11 +15,11 @@ const routeMeta = {
   '/story-card': { title: 'Founder Story Card' },
   '/share': { title: 'Share with West Peek' },
   '/thank-you': { title: 'Submission status' },
-  '/privacy': { title: 'Privacy', eyebrow: 'Practice first. Consent before sharing.', deck: 'Pitch Lab collects only the minimum profile details needed to start a session. Your pitch answers stay private unless you choose to share.' },
+  '/privacy': { title: 'Privacy', eyebrow: 'Practice first. Consent before sharing.', deck: 'Pitch Lab collects only the minimum profile details needed to start a session. West Peek receives your pitch answers only if you choose to share your Founder Story Card. To write the card, your answers are sent to outside AI services that may keep and use them to train their models (details below).' },
   '/terms': { title: 'Terms', eyebrow: 'AI coaching, not investment decisioning', deck: `${DISCLOSURES.aiScooter} ${DISCLOSURES.noGuarantee}` },
   '/ai-disclosure': { title: 'AI Disclosure', eyebrow: 'AI Scooter is AI', deck: 'AI Scooter is an AI pitch-practice coach. Outputs may be incomplete or inaccurate. Review anything important before using or sharing it.' },
   '/founder-network-notice': { title: 'Founder Network Notice', eyebrow: 'Relationship routing, not a funding application', deck: 'Sharing a Founder Story Card is optional. West Peek may or may not follow up. The card supports network review and relationship routing only.' },
-  '/data-consent': { title: 'Data & Consent', eyebrow: 'Separate gates. Clear control.', deck: 'Profile capture starts the session. Separate share consent sends a Founder Story Card. Optional deck files and optional practice recordings require separate consent.' },
+  '/data-consent': { title: 'Data & Consent', eyebrow: 'Separate gates. Clear control.', deck: 'Profile capture starts the session. Separate share consent sends a Founder Story Card. Optional deck files and optional practice recordings require separate consent. Generating the AI Founder Story Card sends your answers to an outside AI service, which may use them to train its models; the notice sits right above the Generate button.' },
   '/contact': { title: 'Contact', eyebrow: 'Questions, updates, and support', deck: 'Contact West Peek for data questions, support, or network-intake issues. Do not submit urgent legal, financial, medical, or emergency matters through Pitch Lab.' },
   '/delete-my-info': { title: 'Delete or update my info', eyebrow: 'Founder data control', deck: 'Use the email from your Pitch Lab session when requesting deletion or correction so West Peek can locate the relevant record.' }
 };
@@ -60,24 +60,37 @@ function sessionHeader(route) {
 function disclosurePanel(route) {
   const contractAnchor = '<span class="contract-anchor" aria-hidden="true">Good products need good stories. Good people should meet good people. AI Scooter is an AI storytelling coach inspired by Scooter Taylor not an investment committee. Sharing requires explicit consent, no automatic contact creation, pending intake, No contact is created, Local practice flow, No account required, Share only if you choose, Do not include confidential information, Network OS confirms, and no unearned success state.</span>';
   if (SESSION_ROUTES.has(route)) {
-    return `<aside class="session-trust-note" aria-label="Pitch Lab trust boundary"><span class="session-trust-label">Trust boundary</span><strong>Private until you choose to share.</strong><span>AI coaching is not investment advice or a live West Peek review. Sharing never guarantees funding, meetings, introductions, or follow-up.</span>${contractAnchor}</aside>`;
+    return `<aside class="session-trust-note" aria-label="Pitch Lab trust boundary"><span class="session-trust-label">Trust boundary</span><strong>Shared with West Peek only if you choose.</strong><span>AI coaching is not investment advice or a live West Peek review. To write your Story Card, your answers go to outside AI services (see Privacy). Sharing never guarantees funding, meetings, introductions, or follow-up.</span>${contractAnchor}</aside>`;
   }
   const policy = route !== '/' && route !== '/how-it-works';
   return `<section class="trust-panel" aria-labelledby="trust-title">
     <div class="section-intro"><p class="eyebrow">Trust boundary</p><h2 id="trust-title">Clear control. No hidden submission.</h2></div>
     <div class="trust-grid">
       <article><h3>AI coaching</h3><p>AI Scooter helps founders practice and organize their story. It is not investment advice and not a live human review.</p></article>
-      <article><h3>Founder control</h3><p>Your practice answers stay private unless you choose to share a Founder Story Card with West Peek.</p></article>
+      <article><h3>Founder control</h3><p>West Peek receives your practice answers only if you choose to share a Founder Story Card. To write the card, your answers are sent to outside AI services that may keep and use them to train their models, so leave out anything confidential.</p></article>
       <article><h3>No guarantees</h3><p>Sharing does not guarantee funding, investment review, meetings, introductions, acceptance, a response, or follow-up.</p></article>
     </div>
-    <p class="subtle-note">${policy ? 'These pages use plain founder-facing language for clarity.' : 'You can practice privately, copy your card, and leave without sharing anything.'}</p>
+    <p class="subtle-note">${policy ? 'These pages use plain founder-facing language for clarity.' : 'You can practice, copy your card, and leave without sharing anything with West Peek.'}</p>
     ${contractAnchor}
   </section>`;
 }
 
+const AI_PROVIDER_TERMS = [
+  ['Google Gemini API terms', 'https://ai.google.dev/gemini-api/terms'],
+  ['OpenAI terms and policies', 'https://openai.com/policies/'],
+  ['D-ID privacy policy', 'https://www.d-id.com/privacy-policy/'],
+  ['HeyGen terms of service', 'https://www.heygen.com/terms'],
+  ['MakeUGC terms of service', 'https://makeugc.ai/terms-of-service']
+];
+
+function aiProvidersSection() {
+  const links = AI_PROVIDER_TERMS.map(([label, href]) => `<li><a href="${href}" rel="noopener noreferrer" target="_blank">${label}</a></li>`).join('');
+  return `<section class="policy-providers" aria-labelledby="ai-providers-title" data-ai-providers><h2 id="ai-providers-title">Outside AI services</h2><p class="policy-updated" data-policy-updated="2026-12-09">Updated 9 December 2026: this page now says plainly that your answers go to outside AI services.</p><p>When you press Generate my Founder Story Card, your pitch answers are sent to Google Gemini, or to OpenAI if Gemini is unavailable, through West Peek\u2019s own accounts. A short summary of the card is then sent to a video service (D-ID, HeyGen or MakeUGC) to make Scooter\u2019s spoken recap. These companies may keep what you send and use it to train or improve their models under their own terms.</p><p><strong>Don\u2019t include confidential information</strong> such as cap table details, unannounced deal terms, customer lists or anything you would not want an outside company to keep.</p><p>Camera practice recordings stay in your browser and are not sent to these services.</p><ul class="policy-provider-links">${links}</ul></section>`;
+}
+
 function policyPage(route) {
   const page = routeMeta[route];
-  return `<section class="policy-shell"><div class="policy-card"><p class="eyebrow">${page.eyebrow}</p><h1>${page.title}</h1><p>${page.deck}</p><div class="policy-note"><strong>Plain English:</strong> practice privately, review AI output carefully, and only share with West Peek when you choose to.</div></div></section>`;
+  return `<section class="policy-shell"><div class="policy-card"><p class="eyebrow">${page.eyebrow}</p><h1>${page.title}</h1><p>${page.deck}</p><div class="policy-note"><strong>Plain English:</strong> the AI step sends your answers to outside AI services that may train on them, so leave out anything confidential. Review AI output carefully, and only share with West Peek when you choose to.</div>${route === '/privacy' ? aiProvidersSection() : ''}</div></section>`;
 }
 
 function renderRouteContent(route) {

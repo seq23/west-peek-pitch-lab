@@ -33,7 +33,7 @@ export function renderHomeLanding({ scooterStage }) {
       </ol>
     </section>
     <section class="trust-strip" aria-label="Pitch Lab trust boundaries"><div class="trust-strip-label"><span class="eyebrow">Trust boundary</span></div>
-      <div><strong>Private by default</strong><span>Your pitch answers stay private unless you choose to share.</span></div>
+      <div><strong>Shared only if you choose</strong><span>West Peek receives your Founder Story Card only if you share it. The AI step uses outside AI services (see Privacy).</span></div>
       <div><strong>AI coaching</strong><span>AI Scooter helps sharpen the story; it is not investment advice or a live review.</span></div>
       <div><strong>No guarantees</strong><span>Sharing never guarantees funding, meetings, introductions, or follow-up.</span></div>
     </section>
@@ -50,7 +50,7 @@ export function renderHowItWorks({ scooterStage }) {
     <section class="how-hero" aria-labelledby="how-title">
       <div>
         <p class="eyebrow">How Pitch Lab works</p>
-        <h1 id="how-title">A private coaching session that builds the story with you.</h1>
+        <h1 id="how-title">A coaching session that builds the story with you.</h1>
         <p class="landing-lede">You answer focused questions, AI Scooter helps you sharpen the language, and a Founder Story Card forms alongside the conversation.</p>
         <div class="landing-actions"><a class="button primary button-large" href="/practice">Start Step 1</a><a class="text-link" href="#complete-flow">See the complete flow ↓</a></div>
       </div>
@@ -62,7 +62,7 @@ export function renderHowItWorks({ scooterStage }) {
         <article><span>01</span><h3>Set the context</h3><p>Add your name, work email, company or project, and an optional website. A deck is optional background context—not an admission ticket.</p></article>
         <article><span>02</span><h3>Work through the story</h3><p>Answer one question at a time while the live draft shows which parts of the pitch are becoming clear.</p></article>
         <article><span>03</span><h3>Review and rehearse</h3><p>Generate the Founder Story Card, copy it, and use Practice Out Loud to strengthen delivery.</p></article>
-        <article><span>04</span><h3>Choose whether to share</h3><p>Keep the work private, or explicitly share the finished card with West Peek for relationship review.</p></article>
+        <article><span>04</span><h3>Choose whether to share</h3><p>Keep the card to yourself, or explicitly share the finished card with West Peek for relationship review.</p></article>
       </div>
     </section>
     <section class="landing-section what-you-see" aria-labelledby="what-you-see-title">

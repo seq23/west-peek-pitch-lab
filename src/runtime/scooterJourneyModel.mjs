@@ -28,7 +28,7 @@ export const SCOOTER_COMPANION_STATES = {
   final_video_ready: 'AI Scooter video is ready.',
   final_video_unavailable: 'AI Scooter video is unavailable. The text coaching remains usable.',
   practice_out_loud_ready: 'Practice this out loud locally before sharing.',
-  share_decision: 'You can keep practicing privately or share your Founder Story Card.',
+  share_decision: 'You can keep practicing without sharing, or share your Founder Story Card.',
   handoff_pending: 'Network review submission is pending confirmation.',
   handoff_confirmed: 'Founder Story Card shared for network review only.',
   handoff_failed: 'Submission failed safely. No submitted state was recorded.',
@@ -97,7 +97,7 @@ export const SCOOTER_MEDIA_MOMENTS = {
   share_close_cached: {
     label: 'Share close',
     route: '/share',
-    script: 'You can keep practicing privately, or share this with West Peek for network review. No guarantees — just a chance to start the right conversation.',
+    script: 'You can keep practicing without sharing, or share this with West Peek for network review. No guarantees — just a chance to start the right conversation.',
     kind: 'cached_or_light_dynamic_required',
     posterPath: '/assets/avatar/scooter-avatar-source.png',
     videoPath: '/assets/avatar/scooter-share-close.mp4',

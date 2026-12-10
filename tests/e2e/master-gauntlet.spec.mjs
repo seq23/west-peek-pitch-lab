@@ -183,7 +183,7 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
 
   test('practice flow blocks thin answers, advances through all eight prompts, and persists founder answers locally', async ({ page }) => {
     await page.goto('/practice');
-    await expect(page.locator('body')).toContainText('Private coaching room');
+    await expect(page.locator('body')).toContainText('Coaching room');
     await page.getByRole('textbox', { name: /^Name\b/i }).fill('Avery Founder');
     await page.getByRole('textbox', { name: /^Work email\b/i }).fill('avery@example.com');
     await page.getByLabel('Company or project').fill('ExampleCo');
@@ -210,7 +210,7 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
   test('practice guidance makes the next step obvious without modal tutorial or visual hard-fail theater', async ({ page }) => {
     await page.goto('/practice');
     await expect(page.locator('body')).toContainText('Step 1 — About you');
-    await expect(page.locator('body')).toContainText('Start your private pitch-practice session');
+    await expect(page.locator('body')).toContainText('Start your pitch-practice session');
     await expect(page.locator('body')).toContainText('Pitch answers are not shared at this step');
     await page.getByRole('textbox', { name: /^Name\b/i }).fill('Avery Founder');
     await page.getByRole('textbox', { name: /^Work email\b/i }).fill('avery@example.com');
@@ -324,7 +324,7 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
   test('share page blocks placeholder submission when no AI Pitch Story Card exists', async ({ page }) => {
     await page.goto('/share');
     await expect(page.locator('body')).toContainText('Start with your founder profile');
-    await expect(page.locator('body')).toContainText('Your pitch answers and Founder Story Card stay private unless you choose to share them');
+    await expect(page.locator('body')).toContainText('West Peek receives your pitch answers and Founder Story Card only if you choose to share them');
     const shareStatus = await page.evaluate((key) => localStorage.getItem(key), STORAGE_SHARE_STATUS_KEY);
     expect(shareStatus).toBeNull();
     await expectNoForbiddenPromises(page);
@@ -541,7 +541,7 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
 
   test('profile gate, footer disclosures, policy routes, deck context, and Practice Out Loud are present', async ({ page }) => {
     await page.goto('/practice');
-    await expect(page.locator('body')).toContainText('Start your private pitch-practice session');
+    await expect(page.locator('body')).toContainText('Start your pitch-practice session');
     await expect(page.locator('body')).not.toContainText('Have a deck handy?');
     await page.getByRole('textbox', { name: /^Name\b/i }).fill('Avery Founder');
     await page.getByRole('textbox', { name: /^Work email\b/i }).fill('avery@example.com');

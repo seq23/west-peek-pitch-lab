@@ -35,7 +35,7 @@ test.describe('MVP v1 live media proof — headed when requested', () => {
   test('browser shows the locked talking-Scooter media journey slots without static-shell failure', async ({ page }) => {
     await page.goto('/practice');
     await expect(page.locator('[data-scooter-companion]').first()).toContainText(/AI Scooter session|Listening/i);
-    await expect(page.locator('body')).toContainText(/Private coaching room|Build the story with Scooter/i);
+    await expect(page.locator('body')).toContainText(/Coaching room|Build the story with Scooter/i);
     await expect(page.locator('[data-founder-profile-gate]')).not.toContainText('Loading guided practice flow');
 
     await seedSession(page);
@@ -46,7 +46,7 @@ test.describe('MVP v1 live media proof — headed when requested', () => {
 
     await page.goto('/share');
     await expect(page.locator('[data-scooter-companion]').first()).toContainText(/Share close|AI Scooter/i);
-    await expect(page.locator('body')).toContainText(/keep practicing privately|share with West Peek|No guarantees/i);
+    await expect(page.locator('body')).toContainText(/keep practicing without sharing|share with West Peek|No guarantees/i);
   });
 
   test('media APIs prove real configured voice/avatar behavior or fail honestly', async ({ request }) => {

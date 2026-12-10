@@ -78,11 +78,11 @@ test.describe('Post-deploy Pitch Lab journey gauntlet', () => {
   test('deployed practice page hydrates beyond static shell and exposes founder guidance', async ({ page }) => {
     await page.goto(deployedUrl('/practice'));
     await expect(page.locator('[data-founder-profile-gate]')).not.toContainText('Loading guided practice flow');
-    await expect(page.locator('[data-founder-profile-gate]')).toContainText(/Step 1|Start your private pitch-practice session|About you/i);
+    await expect(page.locator('[data-founder-profile-gate]')).toContainText(/Step 1|Start your pitch-practice session|About you/i);
     await expect(page.getByRole('textbox', { name: /^Name\b/i })).toBeVisible();
     await expect(page.getByRole('textbox', { name: /^Work email\b/i })).toBeVisible();
     await expect(page.getByLabel(/Company or project/i)).toBeVisible();
-    await expect(page.locator('body')).toContainText(/Continue to your first question|Private until you share|Your conversation/i);
+    await expect(page.locator('body')).toContainText(/Continue to your first question|Shared only if you choose|Your conversation/i);
     await expect(page.locator('body')).toContainText(/Website|Basic profile details|not shared at this step/i);
     await expectNoInternalLanguage(page);
   });
@@ -113,7 +113,7 @@ test.describe('Post-deploy Pitch Lab journey gauntlet', () => {
     await expect(page.locator('body')).toContainText('Copy Founder Story Card');
     await expect(page.locator('body')).toContainText(/Founder Story Card|Scooter review|Practice Out Loud/i);
     await expect(page.locator('body')).toContainText(/Practice Out Loud|Camera Room Opens|countdown|record one or more takes|choose the best take/i);
-    await expect(page.locator('body')).toContainText(/AI Scooter|Final summary|Private coaching room/i);
+    await expect(page.locator('body')).toContainText(/AI Scooter|Final summary|Coaching room/i);
     await expectNoInternalLanguage(page);
   });
 
@@ -145,7 +145,7 @@ test.describe('Post-deploy Pitch Lab journey gauntlet', () => {
   test('deployed MVP v1 media moments exist without requiring live provider renders', async ({ page }) => {
     await page.goto(deployedUrl('/practice'));
     await expect(page.locator('[data-scooter-companion]').first()).toContainText(/AI Scooter|Listening|Start with name/i);
-    await expect(page.locator('body')).toContainText(/AI Scooter|Private coaching room|Start with the basics/i);
+    await expect(page.locator('body')).toContainText(/AI Scooter|Coaching room|Start with the basics/i);
 
     await page.goto(deployedUrl('/story-card'));
     await expect(page.locator('[data-scooter-companion]').first()).toContainText(/Final summary|AI Scooter is reviewing your story/i);
@@ -153,7 +153,7 @@ test.describe('Post-deploy Pitch Lab journey gauntlet', () => {
 
     await page.goto(deployedUrl('/share'));
     await expect(page.locator('[data-scooter-companion]').first()).toContainText(/Share close|share decision|AI Scooter/i);
-    await expect(page.locator('body')).toContainText(/keep practicing privately|share with West Peek|No guarantees/i);
+    await expect(page.locator('body')).toContainText(/keep practicing without sharing|share with West Peek|No guarantees/i);
     await expectNoInternalLanguage(page);
   });
 });

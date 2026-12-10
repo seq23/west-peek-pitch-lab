@@ -16,11 +16,14 @@
     { "id": "founder-story-card", "marker": "Founder Story Card", "routes": ["/", "/how-it-works", "/story-card"] },
     { "id": "one-line-pitch", "marker": "A sharper one-line pitch", "routes": ["/"] },
     { "id": "spoken-practice", "marker": "Practice Out Loud", "routes": ["/how-it-works"] },
-    { "id": "private-by-default", "marker": "Private until you choose to share", "routes": ["/"] },
+    { "id": "shared-only-by-choice", "marker": "Shared with West Peek only if you choose", "routes": ["/"] },
+    { "id": "ai-provider-notice", "marker": "your answers are sent to an outside AI service", "routes": ["/story-card"] },
     { "id": "consented-share", "marker": "Choose whether to share", "routes": ["/how-it-works"] },
     { "id": "no-account-wall", "marker": "No account wall", "routes": ["/how-it-works"] },
     { "id": "optional-deck", "marker": "A deck is optional", "routes": ["/how-it-works"] },
     { "id": "delete-my-info", "marker": "Delete / Update My Info", "routes": ["/"] }
   ],
-  "removedFeatures": []
+  "removedFeatures": [
+    { "id": "private-by-default", "replacedBy": "shared-only-by-choice", "ownerYes": { "by": "owner", "date": "2026-12-09", "words": "for pitch lab i dont care if the data trains - just let the users know" } }
+  ]
 }
