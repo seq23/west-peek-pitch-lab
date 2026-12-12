@@ -92,3 +92,10 @@ for (const key of ['NETWORK_OS_PITCH_LAB_PACKET_ENDPOINT','NETWORK_OS_PITCH_LAB_
 }
 
 console.log('profile lead contracts passed');
+
+// R-PRV-08 (privacy counsel, 12 Dec 2026): step 1 tells the founder, before they submit, that their details join the founder network and how to leave. Legal safety text, so pinned word for word.
+const flowSource = readFileSync(new URL('../../src/runtime/practiceFlow.mjs', import.meta.url), 'utf8');
+const networkNotice = "We add your name, email and company to the West Peek founder network so we can invite you to events and make introductions. Leave any time from any email or at Delete / Update My Info.";
+assert.ok(flowSource.includes(networkNotice), 'step 1 must carry the founder-network notice');
+assert.ok(flowSource.indexOf(networkNotice) < flowSource.indexOf('Continue to your first question'), 'the notice must sit above the submit button');
+assert.equal(flowSource.includes('Basic profile details create the session context'), false, 'the old line that hid the network add is gone');
