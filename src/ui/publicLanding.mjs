@@ -74,7 +74,7 @@ export function renderHowItWorks({ scooterStage }) {
       </div>
     </section>
     <section class="trust-strip" aria-label="Pitch Lab privacy model">
-      <div><strong>No account wall</strong><span>Basic profile details create the session context.</span></div>
+      <div><strong>No account wall</strong><span>Just your name, email and company. They join the West Peek founder network, and you can leave any time.</span></div>
       <div><strong>Local-first practice</strong><span>Camera practice stays in your browser by default.</span></div>
       <div><strong>Separate consent</strong><span>Profile capture and Story Card sharing are different actions.</span></div>
     </section>`;

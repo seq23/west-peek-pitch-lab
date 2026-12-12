@@ -83,7 +83,7 @@ test.describe('Post-deploy Pitch Lab journey gauntlet', () => {
     await expect(page.getByRole('textbox', { name: /^Work email\b/i })).toBeVisible();
     await expect(page.getByLabel(/Company or project/i)).toBeVisible();
     await expect(page.locator('body')).toContainText(/Continue to your first question|Shared only if you choose|Your conversation/i);
-    await expect(page.locator('body')).toContainText(/Website|Basic profile details|not shared at this step/i);
+    await expect(page.locator('body')).toContainText(/Website|founder network|not shared at this step/i);
     await expectNoInternalLanguage(page);
   });
 
