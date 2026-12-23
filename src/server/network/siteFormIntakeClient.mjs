@@ -3,6 +3,8 @@
  *
  * THE OWNER'S DECISION, 22 Sep 2026: "pitch lab is meant to be a lead gen
  * engine. so add pitchlab for sure."
+ * QUALIFIED 23 Dec 2026 (legal call, waiting on her yes): a founder is added only after ticking an
+ * unticked "Add me to the West Peek founder network" box (networkConsent.mjs). Not ticked, not added.
  *
  * THIS REVERSES A PREVIOUS DELIBERATE POSITION, and the reversal is the point,
  * so nobody re-derives the old one from the code around it. Pitch Lab was
@@ -59,11 +61,18 @@ export function getSiteFormIntakeConfig(env = {}) {
  * `form` must be `pitch_lab_profile` or `pitch_lab_share` so the row says which
  * step of Pitch Lab the person reached.
  *
- * Returns one of: 'ok' | 'failed' | 'not_configured' | 'invalid'.
+ * `networkOptIn` must be exactly true: it means the person ticked the founder-network box and the
+ * record was stored (networkConsent.mjs). Without it nothing is sent.
+ *
+ * Returns one of: 'ok' | 'failed' | 'not_configured' | 'invalid' | 'not_consented'.
  */
-export async function addFounderToNetworkSheet({ founder = {}, form, submissionId, context = '' }, env = {}, fetchImpl = fetch) {
+export async function addFounderToNetworkSheet({ founder = {}, form, submissionId, context = '', networkOptIn = false }, env = {}, fetchImpl = fetch) {
   const config = getSiteFormIntakeConfig(env);
   const email = String(founder.email || '').trim().toLowerCase();
+
+  // Last line of defence (her legal call, 23 Dec 2026): nobody is added to the network sheet unless the
+  // caller says the person's own opt-in was recorded (networkConsent.mjs). A caller that forgets is refused.
+  if (networkOptIn !== true) return 'not_consented';
 
   if (!email || email.length > 254 || !/^[^@\s=+\-][^@\s]*@[^@\s]+\.[^@\s]+$/.test(email)) return 'invalid';
   if (!['pitch_lab_profile', 'pitch_lab_share'].includes(form)) return 'invalid';

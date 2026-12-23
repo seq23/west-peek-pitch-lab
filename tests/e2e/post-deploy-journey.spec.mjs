@@ -82,7 +82,7 @@ test.describe('Post-deploy Pitch Lab journey gauntlet', () => {
     await expect(page.getByRole('textbox', { name: /^Name\b/i })).toBeVisible();
     await expect(page.getByRole('textbox', { name: /^Work email\b/i })).toBeVisible();
     await expect(page.getByLabel(/Company or project/i)).toBeVisible();
-    await expect(page.locator('body')).toContainText(/Continue to your first question|Shared only if you choose|Your conversation/i);
+    await expect(page.locator('body')).toContainText(/Continue to your first question|Shared with West Peek only if you choose|Your conversation/i);
     await expect(page.locator('body')).toContainText(/Website|founder network|not shared at this step/i);
     await expectNoInternalLanguage(page);
   });
@@ -136,7 +136,7 @@ test.describe('Post-deploy Pitch Lab journey gauntlet', () => {
 
     await seedAiStoryCard(page);
     await page.goto(deployedUrl('/share'));
-    await expect(page.locator('body')).toContainText(/Share your Founder Story Card with West Peek|Founder Story Card|Share only if you choose/i);
+    await expect(page.locator('body')).toContainText(/Share your Founder Story Card with West Peek|Founder Story Card|Share with West Peek only if you choose/i);
     await expect(page.locator('body')).toContainText(/Practice Out Loud|Deck provided|Relationship routing/i);
     await expect(page.locator('input[name="shareWithWestPeek"]')).toBeVisible();
     await expectNoInternalLanguage(page);

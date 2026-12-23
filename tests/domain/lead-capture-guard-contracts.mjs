@@ -13,6 +13,7 @@ import * as stuck from '../../functions/api/pitch/lead-stuck.js';
 import { stuckAlarmEmail } from '../../src/server/security/stuckAlarm.mjs';
 import { sanitizeProfileBody, sanitizeShareBody } from '../../src/server/security/leadCaptureGuard.mjs';
 import { addFounderToNetworkSheet } from '../../src/server/network/siteFormIntakeClient.mjs';
+import { NETWORK_OPT_IN_VERSION } from '../../src/runtime/networkOptIn.mjs';
 
 const SHEET_URL = 'https://network.example.test/api/intake/site-form';
 const QUEUE = 'https://network.example.test/api/intake/pitch-lab';
@@ -76,7 +77,7 @@ async function post(mod, path, body, who, { token, e = env } = {}) {
   return { status: response.status, text: await response.clone().text(), body: await response.json().catch(() => null) };
 }
 
-const consentProfile = { profileCaptureNoticeShown: true, consentVersion: 'pitch-lab-profile-v1', consentedAt: new Date().toISOString(), disclaimersAcknowledged: { ai_disclosure: true, answers_private_until_share: true, no_guaranteed_follow_up: true, network_review_only: true } };
+const consentProfile = { profileCaptureNoticeShown: true, consentVersion: 'pitch-lab-profile-v1', networkOptIn: true, networkOptInVersion: NETWORK_OPT_IN_VERSION, consentedAt: new Date().toISOString(), disclaimersAcknowledged: { ai_disclosure: true, answers_private_until_share: true, no_guaranteed_follow_up: true, network_review_only: true } };
 const consentShare = { shareWithWestPeek: true, includeDeckFile: false, includePracticeVideo: false, consentVersion: 'pitch-lab-share-v1', consentedAt: new Date().toISOString(), disclaimersAcknowledged: { ai_disclosure: true, no_investment_advice: true, no_guaranteed_follow_up: true, network_review_only: true } };
 const card = Object.fromEntries(['oneLinePitch', 'companySummary', 'customer', 'problem', 'solution', 'proofTraction', 'founderEdge', 'whyNow', 'biggestStoryGap', 'biggestObjection', 'suggestedNextRelationships', 'nextSteps'].map((k) => [k, `${k} written clearly enough to pass validation.`]));
 const founder = { name: 'TEST Founder', email: 'test-founder@example.com', companyName: 'TEST Co', website: 'https://example.com' };
@@ -95,6 +96,55 @@ for (const [mod, path, build] of ENDPOINTS) {
   assert.equal(r.body.ok, true);
   assert.equal(r.body.sheet, 'ok', `${path} writes the sheet row`);
   assert.equal(writes() - before, 2, `${path} writes the queue and the sheet`);
+}
+
+// 1b. Her legal call (23 Dec 2026): nobody is added to the founder network unless they ticked the box.
+//     A missing, false, forged or old-wording flag adds nobody, and a consent store that fails adds nobody.
+{
+  const optInCases = [
+    ['unticked', { ...consentProfile, networkOptIn: false }],
+    ['flag missing', Object.fromEntries(Object.entries(consentProfile).filter(([k]) => k !== 'networkOptIn'))],
+    ['flag is the string "true"', { ...consentProfile, networkOptIn: 'true' }],
+    ['old wording version', { ...consentProfile, networkOptInVersion: 'pitch-lab-network-optin-v0' }]
+  ];
+  for (const [label, consent] of optInCases) {
+    const who = visitor(); const token = await newToken(who);
+    const before = writes();
+    const r = await post(profile, '/api/pitch/profile-capture', profileBody({ consent, founder: { ...founder, email: `no-${n}@example.com` } }), who, { token });
+    assert.equal(r.status, 200, `${label}: answered plainly: ${r.text}`);
+    assert.equal(r.body.network_added, false, `${label}: says nobody was added`);
+    assert.equal(writes(), before, `${label}: nothing reached the queue or the sheet`);
+  }
+  // Sharing a Story Card without ever having ticked the box: the share is queued (its own consent), the sheet is not.
+  {
+    const who = visitor(); const token = await newToken(who);
+    const lone = { ...founder, email: `never-ticked-${n}@example.com` };
+    const before = { sheet: upstream.sheet.length, queue: upstream.queue.length };
+    const r = await post(share, '/api/pitch/share', shareBody({ founder: lone }), who, { token });
+    assert.equal(r.status, 200, r.text); assert.equal(r.body.sheet, 'not_consented', 'share without the box: not on the sheet');
+    assert.equal(upstream.sheet.length, before.sheet, 'share without the box: no sheet row'); assert.equal(upstream.queue.length, before.queue + 1, 'the share itself still reaches the review queue');
+  }
+  // Ticked, but the consent record cannot be written: refused (503), nobody added, nothing sent.
+  {
+    const downKv = { ...fakeKv, put: async (k, v, o) => { if (String(k).includes('netconsent')) throw new Error('kv down'); return fakeKv.put(k, v, o); } };
+    const who = visitor(); const token = await newToken(who, { ...env, PITCH_LAB_LIMITS: downKv });
+    const before = writes();
+    const r = await post(profile, '/api/pitch/profile-capture', profileBody({ founder: { ...founder, email: `kvdown-${n}@example.com` } }), who, { token, e: { ...env, PITCH_LAB_LIMITS: downKv } });
+    assert.equal(r.status, 503, `consent store down is refused: ${r.text}`); assert.equal(r.body.network_added, false);
+    assert.equal(writes(), before, 'consent store down: nothing reached the queue or the sheet');
+  }
+  // Ticked, the record is written, but cannot be read back later (read failure): the share does not add them.
+  {
+    const who = visitor(); const token = await newToken(who);
+    const person = { ...founder, email: `readfail-${n}@example.com` };
+    assert.equal((await post(profile, '/api/pitch/profile-capture', profileBody({ founder: person }), who, { token })).status, 200);
+    const who2 = visitor(); const token2 = await newToken(who2);
+    const blind = { ...env, PITCH_LAB_LIMITS: { ...fakeKv, get: async (k, o) => { if (String(k).includes('netconsent')) throw new Error('kv read down'); return fakeKv.get(k, o); } } };
+    const token3 = await newToken(who2, blind); void token2;
+    const before = upstream.sheet.length;
+    const r = await post(share, '/api/pitch/share', shareBody({ founder: person }), who2, { token: token3, e: blind });
+    assert.equal(r.body?.sheet, 'not_consented', 'consent read fails: not added'); assert.equal(upstream.sheet.length, before, 'consent read fails: no sheet row');
+  }
 }
 
 // 2. No session, forged session, session of another browser, expired session -> 401 and nothing written.
@@ -247,13 +297,13 @@ for (const [mod, path, build] of ENDPOINTS) {
   assert.equal(sanitizeShareBody({ storyCard: { oneLinePitch: 'P'.repeat(5000) } }).storyCard.oneLinePitch.length, 1200, 'sanitizer caps story fields');
   const sent = [];
   const fakeFetch = async (_u, init) => { sent.push(JSON.parse(init.body)); return Response.json({ ok: true }); };
-  const result = await addFounderToNetworkSheet({ founder: { name: '=HYPERLINK("http://x")', email: 'ok@example.com', company_name: 'C'.repeat(900), website: '@evil' }, form: 'pitch_lab_share', context: '-2+3' }, env, fakeFetch);
+  const result = await addFounderToNetworkSheet({ founder: { name: '=HYPERLINK("http://x")', email: 'ok@example.com', company_name: 'C'.repeat(900), website: '@evil' }, form: 'pitch_lab_share', context: '-2+3', networkOptIn: true }, env, fakeFetch);
   assert.equal(result, 'ok', 'sheet door accepts a valid row');
   assert.equal(sent[0].name, '\'=HYPERLINK("http://x")', 'sheet door makes a leading = text');
   assert.equal(sent[0].company.length, 180, 'sheet door caps the company');
   assert.equal(sent[0].founder_website, "'@evil", 'sheet door makes a leading @ text');
   assert.equal(sent[0].message, "'-2+3", 'sheet door makes a leading - text');
-  assert.equal(await addFounderToNetworkSheet({ founder: { email: '-1@example.com' }, form: 'pitch_lab_share' }, env, fakeFetch), 'invalid', 'sheet door refuses an email starting with -');
+  assert.equal(await addFounderToNetworkSheet({ founder: { email: '-1@example.com' }, form: 'pitch_lab_share', networkOptIn: true }, env, fakeFetch), 'invalid', 'sheet door refuses an email starting with -');
 }
 
 // 8. Formula injection: a leading = + - @ (or tab / CR) is stored as text.

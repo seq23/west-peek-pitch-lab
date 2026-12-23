@@ -8,7 +8,7 @@ West Peek Pitch Lab must give value before asking for relationship or data shari
 
 Founder practice may be anonymous. Sharing with West Peek is optional and must be explicit.
 
-**AI providers (2026-12-09, owner ruling: training is acceptable once founders are told):** generating the AI Founder Story Card sends the answers to Google Gemini (OpenAI as backup), and the final summary to the avatar video service. These providers may keep and train on the text. Pitch Lab never calls answers "private": it says West Peek receives them only on share, shows the provider notice above the Generate button, and names the providers with their terms on /privacy. Guard: `tests/domain/ai-provider-notice-contracts.mjs`.
+**AI providers (2026-12-09, owner ruling: training is acceptable once founders are told; named from the code 23 Dec 2026):** the one list is `src/runtime/aiProcessors.mjs`, rendered on /privacy, the footer, the notice above Generate, /practice, /story-card and /how-it-works. Today: Google Gemini and OpenAI write the card; a short summary goes to Fish Audio and ElevenLabs (voice) and D-ID, HeyGen and MakeUGC (video) for the spoken recap. Some may keep it and train on it under their own terms. `tests/domain/ai-processors-contracts.mjs` fails when a provider host or key used in `functions/` or `src/server` is not named, or the copy names one the code never calls. Revisit the list when PR #32 (talking-cheap) merges. Pitch Lab never calls answers "private": it says West Peek receives them only on share, shows the provider notice above the Generate button, and names the providers with their terms on /privacy. Guard: `tests/domain/ai-provider-notice-contracts.mjs`.
 
 ## 2. Consent States
 
@@ -16,7 +16,8 @@ Founder practice may be anonymous. Sharing with West Peek is optional and must b
 |---|---|---:|
 | Anonymous practice | Founder uses tool without sharing identity | No |
 | Email card only | Founder provides email to receive card | No, unless separately consented |
-| Share with West Peek | Founder explicitly consents to share Pitch Story Card | Yes |
+| Join the founder network (unticked box on /practice, 23 Dec 2026) | Founder ticks "Add me to the West Peek founder network"; the server stores the yes, a timestamp and the wording version | Name, email and company only; nothing is sent at all while the box is unticked, or if the consent record cannot be stored |
+| Share with West Peek | Founder explicitly consents to share Pitch Story Card (with their name, email and company) | Yes; the founder is added to the network sheet only if the box above was also ticked |
 | Follow-up consent | Founder agrees West Peek may contact them | Yes, with contact flag |
 
 ## 3. Required Copy

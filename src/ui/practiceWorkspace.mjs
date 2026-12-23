@@ -8,7 +8,7 @@ export function renderPracticeWorkspace() {
       <section class="conversation-panel" aria-labelledby="practice-work-title">
         <div class="conversation-heading">
           <div><p class="eyebrow">Your conversation</p><h2 id="practice-work-title">Start with the basics.</h2></div>
-          <span class="privacy-chip">Shared only if you choose</span>
+          <span class="privacy-chip">Shared with West Peek only if you choose</span>
         </div>
         <div data-founder-profile-gate>${profileFormHtml()}</div>
         <div data-deck-context-root hidden></div>
