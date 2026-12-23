@@ -92,5 +92,6 @@ assert.ok(!/storage\/upload path is enabled later/.test(practice) && !/local-fir
 assert.match(practice, /<textarea data-rehearsal-transcript aria-label="[^"]+"/, 'transcript textarea is labelled');
 const css = fs.readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8');
 assert.match(css, /\.policy-provider-links a \{[^}]*min-height: 44px/, 'provider links are at least 44px tall');
+assert.match(css, /\.policy-contact a \{[^}]*min-height: 44px/, 'the contact email link is at least 44px tall');
 
 console.log('site walk fix contracts: ok');

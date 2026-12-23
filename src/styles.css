@@ -444,6 +444,7 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 /* Provider policy links: a thumb-sized row, not a 19px line. */
 .policy-provider-links a { display: inline-block; padding: 0.7rem 0; min-height: 44px; }
 .policy-contact { font-weight: 700; }
+.policy-contact a { display: inline-block; padding: 0.7rem 0; min-height: 44px; box-sizing: border-box; }
 .policy-updated { color: var(--wp-muted); font-size: 0.92rem; }
 .media-order-note { padding: 0.75rem 0.85rem; border-left: 3px solid var(--wp-orange); background: rgba(240,90,26,0.06); color: var(--wp-ink); font-weight: 750; }
 @media (max-width: 720px) { .session-trust-note { align-items: flex-start; flex-direction: column; gap: 0.2rem; } }
