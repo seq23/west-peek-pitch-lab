@@ -59,6 +59,19 @@ r = await submit(); assert.ok(saved(r)); assert.equal(H.queue.length, 1);
 H.reset();
 r = await submit({ ...FOUNDER, email: 'nokv@example.com' }, { env: { ...H.env, PITCH_LAB_LIMITS: undefined } });
 assert.equal(r.status, 503); assert.equal(H.writes(), 0);
+// 6b. A browser that sends neither Origin nor Sec-Fetch-Site: only its Referer says where the form was.
+async function submitWithReferer(referer) {
+  const headers = { 'content-type': 'application/x-www-form-urlencoded', 'cf-connecting-ip': `203.0.113.${(n += 1)}` };
+  if (referer !== undefined) headers.referer = referer;
+  const response = await onRequestPost({ request: new Request('https://pitch.example.test/practice/', { method: 'POST', headers, body: new URLSearchParams({ ...FOUNDER, email: `ref${n}@example.com` }).toString() }), env: H.env });
+  return { status: response.status, html: await response.text() };
+}
+H.reset();
+r = await submitWithReferer('https://pitch.example.test/practice/'); assert.ok(saved(r), 'same-site Referer is accepted'); assert.equal(H.queue.length, 1);
+for (const bad of [undefined, 'https://evil.example/practice/', 'not a url', 'https://pitch.example.test.evil.example/practice/']) {
+  r = await submitWithReferer(bad); assert.equal(r.status, 403, `Referer ${bad} refused`);
+}
+assert.equal(H.queue.length, 1, 'nothing stored for a missing, foreign or malformed Referer');
 // 7. GET stays the static page: only POST is exported.
 assert.deepEqual(Object.keys(route), ['onRequestPost']);
 

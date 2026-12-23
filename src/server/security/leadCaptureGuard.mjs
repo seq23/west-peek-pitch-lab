@@ -112,7 +112,11 @@ function sameSite(request) {
   if (site && site !== 'same-origin') return false;
   const origin = request.headers.get('origin');
   if (origin) return origin === new URL(request.url).origin;
-  return site === 'same-origin';
+  if (site === 'same-origin') return true;
+  // Older browsers send neither Origin nor Sec-Fetch-Site on a form POST: the Referer is all they offer.
+  const referer = request.headers.get('referer');
+  if (!referer) return false;
+  try { return new URL(referer).origin === new URL(request.url).origin; } catch { return false; }
 }
 const PLAIN = {
   notOurs: 'We could not confirm this came from the Pitch Lab page. Please fill in the form below.',

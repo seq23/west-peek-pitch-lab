@@ -110,11 +110,16 @@ async function servePlainForm(page, harness) {
     return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
   });
 }
-// Enter in the last box: the browser's own submit. A mouse click waits ~40 s for the button to settle when
-// page scripts are off, close to the test's 60 s limit.
-const send = (page) => page.getByLabel(/Company or project/i).press('Enter');
+// A real tap (touch) on the mobile project, a real click on desktop. Both wait for the control to be visible,
+// enabled, still and NOT covered by anything else, so a panel sitting over a field or the button fails here
+// within 10 s instead of passing. (Enter in the last box used to be pressed instead and hid exactly that.)
+const press = (locator) => (test.info().project.name.startsWith('mobile') ? locator.tap({ timeout: 10_000 }) : locator.click({ timeout: 10_000 }));
+const sendButton = (page) => page.getByRole('button', { name: /Continue to your first question/i });
+const send = (page) => press(sendButton(page));
 async function fillAndSend(page) {
-  await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
+  const name = page.getByRole('textbox', { name: /^Name\b/i });
+  await press(name);
+  await name.fill(FOUNDER.name);
   await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
   await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
   await send(page);
@@ -159,3 +164,27 @@ test('when the page script file never loads, the form still reaches West Peek', 
   await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
   expect(harness.queue).toHaveLength(1);
 });
+
+// The AI Scooter panel is 400+ px tall and was sticky over the form until the page script shrank it. With the
+// script off or dead it never shrinks, so on a small phone it sat on top of Name and the send button.
+for (const viewport of [{ width: 375, height: 560 }, { width: 390, height: 844 }]) {
+  for (const scriptMode of ['JavaScript off', 'page script dead']) {
+    test.describe(`small phone ${viewport.width} x ${viewport.height}, ${scriptMode}`, () => {
+      test.use({ viewport, hasTouch: true, javaScriptEnabled: scriptMode !== 'JavaScript off' });
+      test('Name and the send button can be tapped, and the form reaches West Peek', async ({ page }) => {
+        test.skip(!test.info().project.name.startsWith('mobile'), 'phone check, mobile project only');
+        const harness = createPlainFormHarness();
+        await servePlainForm(page, harness);
+        if (scriptMode !== 'JavaScript off') await page.route('**/assets/*.js', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: "throw new Error('dead script');" }));
+        await page.goto('/practice/');
+        await page.getByRole('textbox', { name: /^Name\b/i }).tap({ timeout: 10_000 });
+        await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
+        await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
+        await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
+        await sendButton(page).tap({ timeout: 10_000 });
+        await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
+        expect(harness.queue).toHaveLength(1);
+      });
+    });
+  }
+}
