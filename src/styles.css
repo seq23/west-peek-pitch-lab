@@ -108,6 +108,9 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 .button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 .button.primary, .primary { background: var(--wp-black); color: var(--wp-white); box-shadow: 0 14px 34px rgba(0,0,0,0.18); }
 .button.primary:hover { background: #292522; }
+/* A primary button inside a black panel is white with black text: the default black fill vanished on the black panel (walk, 23 Dec 2026). */
+.final-cta .button.primary, .camera-room-shell .button.primary, .site-footer .button.primary, .diagram-stage .button.primary { background: var(--wp-white); color: var(--wp-black); border-color: var(--wp-white); box-shadow: none; }
+.final-cta .button.primary:hover, .camera-room-shell .button.primary:hover, .site-footer .button.primary:hover, .diagram-stage .button.primary:hover { background: #ffd9c2; }
 .button.secondary, .secondary { background: var(--wp-white); color: var(--wp-black); border-color: var(--wp-line-strong); box-shadow: none; }
 .button-large { min-height: 54px; padding-inline: 1.35rem; }
 .button.mini { min-height: 36px; padding: 0.5rem 0.75rem; font-size: 0.82rem; }
