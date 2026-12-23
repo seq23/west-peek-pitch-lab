@@ -79,8 +79,19 @@ assert.equal(sentProfile.database_write_status, 'created_new_profile');
 
 const practiceFlowSource = readFileSync('src/runtime/practiceFlow.mjs', 'utf8');
 assert.ok(practiceFlowSource.includes('dataset.profileSyncState'), 'profile UI must expose synced/pending state.');
-assert.ok(practiceFlowSource.includes('Profile saved to West Peek Network OS'), 'profile UI must confirm remote persistence only after success.');
-assert.ok(practiceFlowSource.includes('West Peek Network OS sync is pending'), 'profile UI must disclose remote sync failure without blocking practice.');
+// What the founder reads comes from describeCaptureStatus (tested in lead-session-contracts.mjs): the sentence
+// confirms West Peek has it only for a received save, and says it is still in this browser otherwise.
+const { describeCaptureStatus } = await import('../../src/runtime/profileLeadSync.mjs');
+assert.match(describeCaptureStatus({ ok: true }), /saved to West Peek Network OS/i, 'profile UI must confirm remote persistence only after success.');
+assert.match(describeCaptureStatus({ ok: false, willRetry: true }), /not reached West Peek yet/i, 'profile UI must disclose remote sync failure without blocking practice.');
+assert.ok(practiceFlowSource.includes('describeCaptureStatus('), 'the profile UI must show the sentence for the real outcome.');
+
+// Found by opening the page in a browser: prepareLeadSession() was called but never imported, so the profile
+// form threw on render and its submit handler was never attached. Every helper practiceFlow calls is imported.
+for (const fn of ['prepareLeadSession', 'syncProfileCapture', 'flushPendingProfileLead', 'describeCaptureStatus']) {
+  const body = practiceFlowSource.replace(/^import .*$/gm, '');
+  if (new RegExp(`\\b${fn}\\(`).test(body)) assert.match(practiceFlowSource, new RegExp(`^import \\{[^}]*\\b${fn}\\b[^}]*\\} from `, 'm'), `practiceFlow calls ${fn} but does not import it`);
+}
 
 const registry = JSON.parse(readFileSync('config/env.registry.json', 'utf8'));
 const registeredKeys = new Set(registry.variables.map((item) => item.key));

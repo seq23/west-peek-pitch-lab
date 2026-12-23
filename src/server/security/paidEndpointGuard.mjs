@@ -102,12 +102,14 @@ export function store(env) {
   if (kv && typeof kv.get === 'function' && typeof kv.put === 'function') {
     return {
       async get(key) { return kv.get(key); },
-      async put(key, value, ttl) { await kv.put(key, String(value), { expirationTtl: Math.max(60, ttl) }); }
+      async put(key, value, ttl) { await kv.put(key, String(value), { expirationTtl: Math.max(60, ttl) }); },
+      async delete(key) { if (typeof kv.delete === 'function') await kv.delete(key); else await kv.put(key, '', { expirationTtl: 60 }); }
     };
   }
   return {
     async get(key) { const hit = memoryStore.get(key); return hit && hit.until > Date.now() ? hit.value : null; },
-    async put(key, value, ttl) { memoryStore.set(key, { value: String(value), until: Date.now() + ttl * 1000 }); }
+    async put(key, value, ttl) { memoryStore.set(key, { value: String(value), until: Date.now() + ttl * 1000 }); },
+    async delete(key) { memoryStore.delete(key); }
   };
 }
 export function resetMemoryStore() { memoryStore.clear(); }

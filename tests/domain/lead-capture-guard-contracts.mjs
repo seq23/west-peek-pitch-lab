@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import * as session from '../../functions/api/session.js';
 import * as profile from '../../functions/api/pitch/profile-capture.js';
 import * as share from '../../functions/api/pitch/share.js';
+import * as stuck from '../../functions/api/pitch/lead-stuck.js';
 import { sanitizeProfileBody, sanitizeShareBody } from '../../src/server/security/leadCaptureGuard.mjs';
 import { addFounderToNetworkSheet } from '../../src/server/network/siteFormIntakeClient.mjs';
 
@@ -18,7 +19,8 @@ const QUEUE = 'https://network.example.test/api/intake/pitch-lab';
 const kvData = new Map();
 const fakeKv = {
   get: async (key) => { const hit = kvData.get(key); return hit && hit.until > Date.now() ? hit.value : null; },
-  put: async (key, value, opts = {}) => { kvData.set(key, { value: String(value), until: Date.now() + (opts.expirationTtl || 60) * 1000 }); }
+  put: async (key, value, opts = {}) => { kvData.set(key, { value: String(value), until: Date.now() + (opts.expirationTtl || 60) * 1000 }); },
+  delete: async (key) => { kvData.delete(key); }
 };
 const resetMemoryStore = () => kvData.clear();
 const env = {
@@ -283,7 +285,105 @@ for (const [mod, path, build] of ENDPOINTS) {
   } finally { queueReply = () => Response.json({ ok: true, intake_id: 'i1', profile_id: 'p1', review_status: 'lead_captured', database_write_status: 'stored', contact_created: false }); }
 }
 
-// 10. Method guard unchanged.
+// 10. One submission, stored once. The browser's submissionId is the idempotency key.
+const okReply = () => Response.json({ ok: true, intake_id: 'i1', profile_id: 'p1', review_status: 'lead_captured', database_write_status: 'stored', contact_created: false });
+const SUB = 'abcd1234abcd1234abcd1234abcd1234';
+{
+  const who = visitor(); const token = await newToken(who);
+  upstream.sheet.length = 0; upstream.queue.length = 0;
+  const first = await post(profile, '/api/pitch/profile-capture', profileBody({ submissionId: SUB }), who, { token });
+  assert.equal(first.status, 200, first.text);
+  assert.equal(upstream.sheet[0].submission_id, `pitchlab_${SUB}`, 'the sheet row carries the browser id, so it is one submission downstream too');
+  const again = await post(profile, '/api/pitch/profile-capture', profileBody({ submissionId: SUB }), who, { token: await newToken(who) });
+  assert.equal(again.status, 200); assert.equal(again.body.duplicate, true, 'the retry is answered from the saved result');
+  assert.equal(again.body.received, true);
+  assert.equal(upstream.sheet.length, 1, 'a retry never writes a second sheet row'); assert.equal(upstream.queue.length, 1, 'nor a second review-queue profile');
+  // A founder who retries many times is never rate-limited once her save is done.
+  for (let i = 0; i < 8; i += 1) assert.equal((await post(profile, '/api/pitch/profile-capture', profileBody({ submissionId: SUB }), who, { token: await newToken(who) })).status, 200, `retry ${i + 1} of a finished save answers, not 429`);
+  assert.equal(upstream.sheet.length, 1);
+}
+// 11. Two taps racing: the second is told "in progress" (409, retryable), never stored beside the first, then answered from the record.
+{
+  const who = visitor(); const id = 'race1234race1234race1234'; upstream.sheet.length = 0; upstream.queue.length = 0;
+  let release; const gate = new Promise((r) => { release = r; });
+  queueReply = async () => { await gate; return okReply(); };
+  try {
+    const t1 = await newToken(who); const t2 = await newToken(who);
+    const slow = post(profile, '/api/pitch/profile-capture', profileBody({ submissionId: id }), who, { token: t1 });
+    await new Promise((r) => setTimeout(r, 20));
+    const racing = await post(profile, '/api/pitch/profile-capture', profileBody({ submissionId: id }), who, { token: t2 });
+    assert.equal(racing.status, 409); assert.equal(racing.body.error_code, 'IN_PROGRESS');
+    assert.equal(upstream.sheet.length, 1, 'only the first reached the sheet');
+    release(); assert.equal((await slow).status, 200);
+    const after = await post(profile, '/api/pitch/profile-capture', profileBody({ submissionId: id }), who, { token: await newToken(who) });
+    assert.equal(after.body.duplicate, true); assert.equal(upstream.sheet.length, 1); assert.equal(upstream.queue.length, 1);
+  } finally { queueReply = okReply; }
+}
+// 12. Network OS down but the sheet took it: 202 + received:true (honest: West Peek has it). Both down: 503 received:false and a retry runs.
+{
+  const who = visitor(); const id = 'half1234half1234half1234'; upstream.sheet.length = 0;
+  queueReply = () => Response.json({ ok: false, error_code: 'NETWORK_OS_UNAVAILABLE' }, { status: 503 });
+  try {
+    const r = await post(profile, '/api/pitch/profile-capture', profileBody({ submissionId: id }), who, { token: await newToken(who) });
+    assert.equal(r.status, 202, r.text); assert.equal(r.body.received, true); assert.match(r.body.message, /received your details/i);
+    const retry = await post(profile, '/api/pitch/profile-capture', profileBody({ submissionId: id }), who, { token: await newToken(who) });
+    assert.equal(retry.status, 202); assert.equal(retry.body.duplicate, true); assert.equal(upstream.sheet.length, 1, 'the 202 save is not re-sent');
+  } finally { queueReply = okReply; }
+  const realFetch = globalThis.fetch; const id2 = 'dead1234dead1234dead1234';
+  globalThis.fetch = async (url, init) => (String(url) === SHEET_URL ? new Response('down', { status: 500 }) : realFetch(url, init));
+  queueReply = () => Response.json({ ok: false, error_code: 'NETWORK_OS_UNAVAILABLE' }, { status: 503 });
+  try {
+    const r = await post(profile, '/api/pitch/profile-capture', profileBody({ submissionId: id2 }), who, { token: await newToken(who) });
+    assert.equal(r.status, 503, `nothing stored must never be 202: ${r.text}`); assert.equal(r.body.received, false);
+  } finally { globalThis.fetch = realFetch; queueReply = okReply; }
+  const later = await post(profile, '/api/pitch/profile-capture', profileBody({ submissionId: id2 }), who, { token: await newToken(who) });
+  assert.equal(later.status, 200); assert.notEqual(later.body.duplicate, true, 'a failed save does not block its own retry');
+}
+// 13. A 400 names what to fix and says nothing was received.
+{
+  const who = visitor();
+  const r = await post(profile, '/api/pitch/profile-capture', profileBody({ submissionId: 'bad01234bad01234bad01234', founder: { ...founder, email: 'not-an-email' } }), who, { token: await newToken(who) });
+  assert.equal(r.status, 400, r.text); assert.equal(r.body.received, false); assert.ok(r.body.errors?.founder?.email, 'the field to fix is named');
+}
+// 14. A malformed id is ignored (no claim, still saved); the limit store down is refused, never approved.
+{
+  const who = visitor();
+  const r = await post(profile, '/api/pitch/profile-capture', profileBody({ submissionId: 'short' }), who, { token: await newToken(who) });
+  assert.equal(r.status, 200); assert.equal(r.body.duplicate, undefined);
+  const brokenKv = { get: async () => { throw new Error('kv down'); }, put: async () => { throw new Error('kv down'); }, delete: async () => { throw new Error('kv down'); } };
+  const w2 = visitor(); const tok = await newToken(w2); const b = writes();
+  {
+    const down = await post(profile, '/api/pitch/profile-capture', profileBody({ submissionId: 'kvdown12kvdown12kvdown12' }), w2, { token: tok, e: { ...env, PITCH_LAB_LIMITS: brokenKv } });
+    assert.equal(down.status, 503, down.text); assert.equal(writes(), b, 'nothing is written when the limit store is down');
+  }
+}
+
+// 15. /api/pitch/lead-stuck: one log line per stuck submission, no personal details, signed session only.
+{
+  const lines = []; const realError = console.error; console.error = (...a) => { lines.push(a.map(String).join(' ')); };
+  try {
+    const who = visitor(); const token = await newToken(who);
+    const report = (b, o = {}) => post(stuck, '/api/pitch/lead-stuck', b, o.who || who, { token: 'token' in o ? o.token : token, e: o.e });
+    const good = { submissionId: 'stuck1234stuck1234stuck1', attempts: 6, queuedAt: new Date(Date.now() - 5 * 3600 * 1000).toISOString(), lastErrorCode: 'LIMITS_UNAVAILABLE', name: 'TEST Founder', email: 'test-founder@example.com', companyName: 'TEST Co' };
+    assert.equal((await report(good, { token: undefined })).status, 401, 'no session, no report');
+    assert.equal(lines.length, 0);
+    assert.equal((await report({ ...good, submissionId: 'x' })).status, 400, 'bad id refused');
+    const r1 = await report(good); assert.equal(r1.status, 200); assert.equal(r1.body.alerted, true);
+    const logged = lines.filter((l) => l.startsWith('pitch lab lead stuck'));
+    assert.equal(logged.length, 1); assert.match(logged[0], /stuck1234stuck1234stuck1/); assert.match(logged[0], /"attempts":6/); assert.match(logged[0], /"waited_hours":5/);
+    assert.doesNotMatch(logged[0], /TEST Founder|test-founder|TEST Co|@/, 'no personal details in the alert line');
+    const r2 = await report(good); assert.equal(r2.body.alerted, false); assert.equal(lines.filter((l) => l.startsWith('pitch lab lead stuck')).length, 1, 'once per submission');
+    const flood = visitor(); const ft = await newToken(flood); let refused = 0;
+    for (let i = 0; i < 8; i += 1) { const r = await post(stuck, '/api/pitch/lead-stuck', { ...good, submissionId: `flood${String(i).padStart(2, '0')}flood${String(i).padStart(2, '0')}flood` }, flood, { token: ft }); if (r.status === 429) refused += 1; }
+    assert.ok(refused >= 1, 'one address cannot flood the alert log');
+    const brokenKv = { get: async () => { throw new Error('kv down'); }, put: async () => { throw new Error('kv down'); }, delete: async () => { throw new Error('kv down'); } };
+    const w3 = visitor(); const t3 = await newToken(w3);
+    const r3 = await post(stuck, '/api/pitch/lead-stuck', { ...good, submissionId: 'kvdownstuck1234kvdown' }, w3, { token: t3, e: { ...env, PITCH_LAB_LIMITS: brokenKv } });
+    assert.equal(r3.body.alerted, true); assert.ok(lines.some((l) => /kvdownstuck1234kvdown/.test(l) && /"dedupe":"unavailable"/.test(l)), 'an unreadable counter still alerts, flagged');
+  } finally { console.error = realError; }
+}
+
+// 16. Method guard unchanged.
 assert.equal((await profile.onRequest()).status, 405);
 
 console.log('lead capture guard contract PASS');
