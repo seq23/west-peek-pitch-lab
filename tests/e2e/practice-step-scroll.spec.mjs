@@ -8,7 +8,7 @@
 // Docs: https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollIntoView (block, behavior),
 // https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-margin-top, https://playwright.dev/docs/api/class-page#page-emulate-media
 import { test, expect } from '@playwright/test';
-import { stepCheck } from '../helpers/stepScrollCheck.mjs';
+import { stepCheck, dockLabelCheck, settleScroll, STEP_COVERED } from '../helpers/stepScrollCheck.mjs';
 
 const TURNSTILE_STUB = `window.turnstile = { render(host, opts) { setTimeout(() => opts.callback('test-turnstile-token'), 0); return 'w1'; }, reset() {}, getResponse() { return 'test-turnstile-token'; } };`;
 const ANSWER = 'TEST answer: a guided pitch-practice room that helps founders say their story clearly in two minutes.';
@@ -36,7 +36,7 @@ async function submitProfile(page) {
 
 async function walk(page, steps) {
   const fails = []; const report = [];
-  const at = async (name, heading, textarea) => { const r = await stepCheck(page, { name, heading, textarea }); report.push(r); fails.push(...r.fails); };
+  const at = async (name, heading, textarea) => { const r = await stepCheck(page, { name, heading, textarea }); report.push(r); fails.push(...r.fails); fails.push(...(await dockLabelCheck(page, { name })).fails); };
   await submitProfile(page);
   const noDeck = page.locator('[data-no-deck]');
   if (await noDeck.isVisible().catch(() => false)) {
@@ -63,6 +63,35 @@ test('after the profile submit and after each Continue the new heading is in vie
   expect(fails, 'STEP_COVERED findings').toEqual([]);
 });
 
+// The profile form itself: a field that gets focus (a Shift+Tab up the form, a tap on a label) is scrolled into
+// view by the browser, and it must not land under the dock (the walk frames showed the dock over the form).
+async function profileFieldsClear(page) {
+  const fails = [];
+  await page.goto('/practice/');
+  await expect(page.locator('[data-profile-form]')).toBeVisible();
+  fails.push(...(await dockLabelCheck(page, { name: 'profile-top' })).fails);
+  for (const field of ['Name', 'Work email', 'Company or project']) {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(300);
+    await page.locator('[data-profile-form]').getByLabel(new RegExp(`^${field}\\b`, 'i')).focus();
+    await settleScroll(page);
+    const t = await page.evaluate(() => { const a = document.activeElement.getBoundingClientRect(); const d = document.querySelector('.scooter-stage-session.is-live'); return { top: Math.round(a.top), dockBottom: d ? Math.round(d.getBoundingClientRect().bottom) : 0, sticky: d ? getComputedStyle(d).position : '' }; });
+    if (t.sticky === 'sticky' && t.top < t.dockBottom) fails.push(`${STEP_COVERED} focus-${field}: the field top ${t.top}px is under the dock (bottom ${t.dockBottom}px)`);
+  }
+  return fails;
+}
+
+test('the profile form fields and the dock label are clear of the dock', async ({ page }) => {
+  await stubNetwork(page);
+  expect(await profileFieldsClear(page), 'STEP_COVERED / LABEL_CLIPPED findings').toEqual([]);
+});
+
+test('the dock label is whole at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await stubNetwork(page);
+  expect(await profileFieldsClear(page), 'STEP_COVERED / LABEL_CLIPPED findings').toEqual([]);
+});
+
 test('with reduced motion the step scroll is instant and still lands on the heading', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await stubNetwork(page);
@@ -78,6 +107,15 @@ test.describe('the step check catches a covered heading and textarea', () => {
     const r = await stepCheck(page, { name: 'covered', heading: '#h', textarea: '#a' });
     expect(r.fails.join('\n')).toMatch(/STEP_COVERED covered: heading top .* is under the sticky header\/dock/);
     expect(r.fails.join('\n')).toMatch(/the dock covers the top of the textarea/);
+  });
+  test('a dock label that runs past its panel fails the label check', async ({ page }) => {
+    await page.setContent('<section class="scooter-stage-session"><div class="scooter-stage-visual" style="width:96px;overflow:hidden;position:relative"><div class="scooter-stage-presence" style="display:flex;width:90px"><span>AI Scooter and more</span><span class="presence-state">x</span></div></div></section>');
+    const r = await dockLabelCheck(page, { name: 'clipped' });
+    expect(r.fails.join('\n')).toMatch(/LABEL_CLIPPED clipped: "AI Scooter and more" runs past its panel/);
+  });
+  test('a whole dock label passes the label check', async ({ page }) => {
+    await page.setContent('<section class="scooter-stage-session"><div class="scooter-stage-visual" style="width:116px;overflow:hidden;position:relative"><div class="scooter-stage-presence" style="display:flex;width:104px"><span>AI Scooter</span></div></div></section>');
+    expect((await dockLabelCheck(page, { name: 'whole' })).fails).toEqual([]);
   });
   test('a heading below the fold fails the step check', async ({ page }) => {
     await page.setContent('<div style="height:4000px"></div><h1 id="h">Question</h1><textarea id="a"></textarea>');

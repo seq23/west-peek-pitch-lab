@@ -3,14 +3,17 @@
 // the top of the textarea. It reads the real rectangles once the page has stopped scrolling (smooth scroll
 // takes a moment); the dock edge is measured from the dock itself, never from the code that does the scrolling.
 export const STEP_COVERED = 'STEP_COVERED';
-export async function stepCheck(page, { name, heading, textarea = null }) {
-  // wait for the scroll to settle: the same scrollY on 4 reads 100 ms apart (max ~3 s)
+// wait for the scroll to settle: the same scrollY on 4 reads 100 ms apart (max ~3 s)
+export async function settleScroll(page) {
   let last = -1; let same = 0;
   for (let i = 0; i < 30 && same < 4; i += 1) {
     const y = await page.evaluate(() => Math.round(window.scrollY));
     same = y === last ? same + 1 : 0; last = y;
     await page.waitForTimeout(100);
   }
+}
+export async function stepCheck(page, { name, heading, textarea = null }) {
+  await settleScroll(page);
   const m = await page.evaluate(({ heading, textarea }) => {
     const vh = window.innerHeight;
     const bottomOf = (el) => (el ? el.getBoundingClientRect().bottom : 0);
@@ -42,6 +45,38 @@ export async function stepCheck(page, { name, heading, textarea = null }) {
     else {
       if (m.textareaTop < m.edge) fails.push(`${STEP_COVERED} ${name}: textarea top ${m.textareaTop}px is under the sticky header/dock (edge ${m.edge}px)`);
       if (!m.textareaClear) fails.push(`${STEP_COVERED} ${name}: the dock covers the top of the textarea`);
+    }
+  }
+  return { name, ...m, fails };
+}
+
+// Dock label check (23 Dec 2026): the "AI Scooter" name in the dock must show whole, on one line, inside the
+// panel (the green walk frames showed "AI Scoote" clipped at 390 px). The status text may end in an ellipsis
+// by design, so only the name is held to this.
+export const LABEL_CLIPPED = 'LABEL_CLIPPED';
+export async function dockLabelCheck(page, { name, selector = '.scooter-stage-session' }) {
+  const m = await page.evaluate((selector) => {
+    const dock = document.querySelector(selector);
+    const pill = dock && dock.querySelector('.scooter-stage-presence');
+    const visual = dock && dock.querySelector('.scooter-stage-visual');
+    if (!dock || !pill || !visual) return { found: false };
+    const vr = visual.getBoundingClientRect(); const pr = pill.getBoundingClientRect();
+    const labels = [...pill.querySelectorAll('span')].filter((s) => !s.classList.contains('presence-dot') && !s.classList.contains('presence-state') && !s.hasAttribute('data-scooter-companion-status'));
+    return {
+      found: true,
+      labels: labels.map((s) => {
+        const r = s.getBoundingClientRect(); const cs = getComputedStyle(s); const lh = parseFloat(cs.fontSize) * 1.6;
+        return { text: s.textContent.trim(), shown: r.width > 0 && cs.display !== 'none' && cs.visibility !== 'hidden', right: Math.round(r.right), visualRight: Math.round(vr.right), pillRight: Math.round(pr.right), wraps: r.height > lh, overflows: s.scrollWidth > s.clientWidth + 1 };
+      })
+    };
+  }, selector);
+  const fails = [];
+  if (!m.found) fails.push(`${LABEL_CLIPPED} ${name}: the dock label was not found`);
+  else {
+    if (!m.labels.some((l) => l.shown)) fails.push(`${LABEL_CLIPPED} ${name}: no dock label is showing`);
+    for (const l of m.labels.filter((x) => x.shown)) {
+      if (l.right > l.visualRight + 0.5 || l.right > l.pillRight + 0.5 || l.overflows) fails.push(`${LABEL_CLIPPED} ${name}: "${l.text}" runs past its panel (right ${l.right}px, panel ${Math.min(l.visualRight, l.pillRight)}px)`);
+      if (l.wraps) fails.push(`${LABEL_CLIPPED} ${name}: "${l.text}" wraps onto a second line`);
     }
   }
   return { name, ...m, fails };
