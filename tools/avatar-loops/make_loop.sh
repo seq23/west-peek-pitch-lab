@@ -20,7 +20,10 @@ ffmpeg -v error -y -ss "$START" -t "$SECS" -i "$DRIVE" -an -r 25 -vf "scale='min
 # 3. Animate on CPU. --flag_crop_driving_video finds the face in the driving video (the public example
 # videos and Scooter's own are not framed like the still).
 ( cd "$LP" && python inference.py -s "$WORK/still512.png" -d "$WORK/drive.mp4" \
-    --output_dir "$WORK/lp" --flag_force_cpu --flag_crop_driving_video )
+    --output_dir "$WORK/lp" --flag_force_cpu --no-flag-use-half-precision --flag_crop_driving_video )
+# --no-flag-use-half-precision: LivePortrait's own comment on that flag (argument_config.py at the pinned commit)
+# says "If black boxes appear ... set to False". FP16 on a CPU runner drew a black square over his face (run
+# 51407149611, 23 Dec 2026), the same in every loop, so the loops did not move at all.
 RAW="$(find "$WORK/lp" -name '*.mp4' ! -name '*_concat.mp4' | head -n 1)"
 test -s "$RAW" || { echo "NAMED STOP [NO_OUTPUT] LivePortrait wrote no video"; exit 3; }
 
@@ -46,6 +49,16 @@ encode() { # <ext> <ffmpeg args that take a crf as $CRF>
 }
 encode mp4 "26 30 34 38 42"
 encode webm "34 38 42 46 50"
+
+# 5b. A loop that is a black box or a still picture is refused, never uploaded: his face area (the middle top
+# of the frame) must be lit, and the loop must have many different frames.
+FACE_Y="$(ffmpeg -v error -i "$OUT/$NAME.mp4" -frames:v 1 -vf "crop=160:100:240:60,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-" -f null - | sed -n 's/.*YAVG=//p' | head -n 1)"
+# Motion: mean luma difference between neighbouring frames over the head area. A still or black loop is 0.000
+# (measured: the broken FP16 loop 0.000, a moving face about 0.095); encoder noise cannot fake it.
+MOTION="$(ffmpeg -v error -i "$OUT/$NAME.mp4" -vf "crop=200:200:220:20,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-" -f null - | sed -n 's/.*YAVG=//p' | awk '{ s += $1; n++ } END { if (n) printf "%.4f", s / n; else print "0" }')"
+echo "$NAME face-area-luma=${FACE_Y:-unknown} motion=${MOTION:-unknown}"
+awk -v y="${FACE_Y:-0}" 'BEGIN { exit !(y > 40) }' || { echo "NAMED STOP [BLACK_FACE] $NAME face area luma ${FACE_Y:-unknown} is not above 40"; exit 5; }
+awk -v m="${MOTION:-0}" 'BEGIN { exit !(m > 0.03) }' || { echo "NAMED STOP [STILL_LOOP] $NAME motion ${MOTION:-unknown} is not above 0.03"; exit 6; }
 
 # 6. Poster (first frame) and a contact sheet: the still, then eight frames of the loop.
 ffmpeg -v error -y -i "$OUT/$NAME.mp4" -frames:v 1 -q:v 3 "$OUT/$NAME-poster.jpg"
