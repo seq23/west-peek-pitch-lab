@@ -54,6 +54,9 @@ async function snapshot(page) {
         const root = document.documentElement; const y0 = window.scrollY; const prior = root.style.scrollBehavior;
         root.style.scrollBehavior = 'auto';
         try { el.focus(); } catch { /* not focusable: stays covered */ }
+        // WebKit does not scroll a control that is already inside the viewport on focus(): ask the browser the same
+        // question a keyboard or screen-reader user triggers (scroll it into view); scroll-padding must keep it clear of the dock.
+        { const a = el.getBoundingClientRect(); const at = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2); if (!at || !(el.contains(at) || at.contains(el))) el.scrollIntoView({ block: 'nearest', behavior: 'instant' }); }
         const r2 = el.getBoundingClientRect();
         const t2 = document.elementFromPoint(r2.left + r2.width / 2, r2.top + r2.height / 2);
         const clear = r2.top >= 0 && r2.bottom <= vh && !!t2 && (el.contains(t2) || t2.contains(el));
