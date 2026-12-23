@@ -8,7 +8,8 @@
 //   2. a Cloudflare Turnstile token (single use, checked server side). Fails CLOSED: if the secret is
 //      missing or Cloudflare cannot be reached the request is refused, never approved;
 //   3. per-IP, per-session and global daily counters in the PITCH_LAB_LIMITS KV. If the counters
-//      cannot be read or written the request is refused (503), never let through;
+//      cannot be read or written, or the binding is missing altogether, the request is refused
+//      (503 + a log line), never let through and never counted in per-isolate memory;
 //   4. a strict allow-list of fields with length caps (the caller never chooses persona, consent
 //      version keys or extra keys) and a 32 KB body cap.
 // A request is counted before any Network OS call, so a bot loop is stopped before it costs a write.
@@ -64,10 +65,21 @@ async function countAgainstLimits(env, endpoint, sid, request, nowMs) {
   }
 }
 
+// The counters live in the PITCH_LAB_LIMITS KV. A missing binding (a deploy that lost it) must refuse,
+// not quietly count in per-isolate memory, where every isolate starts at zero and the limits stop limiting.
+function limitStoreBound(env) {
+  const kv = env?.PITCH_LAB_LIMITS;
+  return Boolean(kv) && typeof kv.get === 'function' && typeof kv.put === 'function';
+}
+
 // Returns { ok: true, body } (the raw JSON, still to be allow-listed) or { ok: false, response }.
 export async function guardLeadRequest({ request, env = {}, endpoint, fetchImpl = fetch, nowMs = Date.now() }) {
   const policy = LEAD_ENDPOINTS[endpoint];
   if (!policy) throw new Error(`Unknown lead endpoint: ${endpoint}`);
+  if (!limitStoreBound(env)) {
+    console.error(`lead guard: PITCH_LAB_LIMITS KV binding is missing; refusing ${endpoint} (fail closed)`);
+    return { ok: false, response: jsonResponse({ ok: false, error_code: 'LIMITS_UNAVAILABLE', message: 'Submissions are paused for a moment. Your answers are saved here; please try again shortly.' }, 503) };
+  }
   const read = await readBody(request, policy.maxBodyBytes);
   if (read.tooLarge) return { ok: false, response: jsonResponse({ ok: false, error_code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large.' }, 413) };
   if (!read.value) return { ok: false, response: jsonResponse({ ok: false, error_code: 'INVALID_JSON', message: 'Request body must be valid JSON.' }, 400) };

@@ -1,0 +1,151 @@
+// Behaviour test for the browser side of the lead guard (src/runtime/leadSession.mjs and
+// profileLeadSync.mjs), run in Node with a stand-in document, Turnstile widget and localStorage.
+// The founder's profile must never be sent without a valid token, never be sent twice on one token,
+// retry once with a fresh session and token, and never be dropped silently when it cannot be sent.
+import assert from 'node:assert/strict';
+
+const storage = new Map();
+globalThis.localStorage = { getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)), removeItem: (k) => storage.delete(k) };
+const hosts = [];
+globalThis.document = {
+  querySelector: (sel) => (sel === '[data-lead-turnstile-host]' ? hosts[0] || null : null),
+  createElement: () => ({ style: {}, setAttribute() {}, attrs: {} }),
+  head: { appendChild: () => { throw new Error('turnstile api.js should already be loaded in this test'); } },
+  body: { appendChild: (node) => { hosts.push(node); } }
+};
+// Fake Turnstile: tokenPlan is a list of delays (ms) after render/reset at which the next token arrives; null = never.
+const ts = { renders: 0, resets: 0, plan: [], opts: null, issued: 0 };
+function scheduleToken() {
+  const delay = ts.plan.length ? ts.plan.shift() : 0;
+  if (delay === null) return;
+  const opts = ts.opts; // a token belongs to the widget instance that asked for it
+  setTimeout(() => { ts.issued += 1; opts.callback(`token-${ts.issued}`); }, delay);
+}
+globalThis.window = {
+  turnstile: {
+    render: (_host, opts) => { ts.renders += 1; ts.opts = opts; scheduleToken(); return 'w1'; },
+    reset: () => { ts.resets += 1; scheduleToken(); },
+    getResponse: () => ''
+  }
+};
+
+let sessionFetches = 0; let posts = []; let postReplies = [];
+globalThis.fetch = async (url, init = {}) => {
+  if (String(url) === '/api/session') { sessionFetches += 1; return Response.json({ sessionToken: `sess-${sessionFetches}`, turnstileSiteKey: 'site' }); }
+  posts.push({ url: String(url), session: init.headers['x-pitch-lab-session'], body: JSON.parse(init.body) });
+  const reply = postReplies.shift() || { status: 200, body: { ok: true } };
+  if (reply.throws) throw new Error('offline');
+  return new Response(JSON.stringify(reply.body), { status: reply.status });
+};
+function reset(plan, replies) {
+  ts.plan = [...plan]; ts.resets = 0; ts.renders = 0; ts.issued = 0; posts = []; postReplies = [...replies]; sessionFetches = 0; storage.clear(); hosts.length = 0;
+}
+async function fresh(tag) {
+  const mod = await import(`../../src/runtime/leadSession.mjs?${tag}`);
+  Object.assign(mod.leadTiming, { pollMs: 5, rerequestMs: 60, waitMs: 400 });
+  return mod;
+}
+const lead = { founder: { name: 'TEST Founder', email: 'test@example.com', companyName: 'TEST Co' } };
+
+// 1. Token not ready when the founder taps: postLead waits for it and sends once, with that token.
+{
+  reset([40], []); const m = await fresh('a'); await m.prepareLeadSession();
+  const response = await m.postLead('/api/pitch/profile-capture', lead);
+  assert.equal(response.status, 200);
+  assert.equal(posts.length, 1, 'one send');
+  assert.ok(/^token-\d+$/.test(posts[0].body.turnstileToken), 'sent with the token that arrived, not an empty one');
+  assert.equal(posts[0].session, 'sess-1');
+  assert.equal(ts.resets, 1, 'the used single-use token is reset');
+}
+// 2. The widget lives on <body>, not in a form that gets redrawn: it is mounted once, in a host node.
+{
+  assert.equal(hosts.length, 1, 'one body-level host');
+  assert.equal(ts.renders, 1);
+}
+// 3. The token never arrives: nothing is posted, the widget is asked again, and the caller is told it was NOT sent.
+{
+  reset(Array(50).fill(null), []); const m = await fresh('b'); await m.prepareLeadSession();
+  const response = await m.postLead('/api/pitch/profile-capture', lead);
+  assert.equal(posts.length, 0, 'never posted without a token');
+  assert.equal(response.ok, false);
+  assert.equal((await response.json()).error_code, 'CHALLENGE_NOT_READY');
+  assert.ok(ts.resets > 2, 'a new token was re-requested while waiting, not only reset after each try');
+}
+// 4. A first token that never comes but a re-request that does: the lead goes out on the second.
+{
+  reset([null, 30], []); const m = await fresh('c'); await m.prepareLeadSession(); const t0 = Date.now();
+  const response = await m.postLead('/api/pitch/profile-capture', lead);
+  assert.ok(Date.now() - t0 < 300, 'the re-requested token was used within the first wait, not after giving up');
+  assert.equal(response.status, 200);
+  assert.equal(posts.length, 1);
+  assert.ok(posts[0].body.turnstileToken);
+}
+// 5. Token expires while waiting: the expired token is dropped and the fresh one is used.
+{
+  reset([10, 40], []); const m = await fresh('d'); await m.prepareLeadSession();
+  await new Promise((r) => setTimeout(r, 20)); const expired = `token-${ts.issued}`; ts.opts['expired-callback']();
+  const response = await m.postLead('/api/pitch/profile-capture', lead);
+  assert.equal(response.status, 200);
+  assert.notEqual(posts[0].body.turnstileToken, expired, 'the expired token was not sent');
+  assert.ok(posts[0].body.turnstileToken, 'a fresh token was sent');
+}
+// 6. Expired session (401): retried ONCE with a fresh session and a fresh token; success is returned.
+{
+  reset([0, 0], [{ status: 401, body: { ok: false, error_code: 'SESSION_REQUIRED' } }, { status: 200, body: { ok: true } }]); const m = await fresh('e'); await m.prepareLeadSession();
+  const response = await m.postLead('/api/pitch/profile-capture', lead);
+  assert.equal(response.status, 200);
+  assert.equal(posts.length, 2);
+  assert.deepEqual(posts.map((p) => p.session), ['sess-1', 'sess-2'], 'second try uses a fresh session');
+  assert.notEqual(posts[0].body.turnstileToken, posts[1].body.turnstileToken, 'second try uses a fresh token');
+}
+// 7. Still refused after the one retry: exactly two sends, the refusal is returned (not hidden).
+{
+  reset([0, 0, 0], [{ status: 401, body: { ok: false } }, { status: 401, body: { ok: false } }, { status: 200, body: { ok: true } }]); const m = await fresh('f'); await m.prepareLeadSession();
+  const response = await m.postLead('/api/pitch/profile-capture', lead);
+  assert.equal(posts.length, 2, 'one retry only');
+  assert.equal(response.status, 401);
+}
+// 8. A refused challenge (403 CHALLENGE_FAILED) is retried once; other refusals are not.
+{
+  reset([0, 0], [{ status: 403, body: { ok: false, error_code: 'CHALLENGE_FAILED' } }, { status: 200, body: { ok: true } }]); const m = await fresh('g'); await m.prepareLeadSession();
+  assert.equal((await m.postLead('/x', lead)).status, 200); assert.equal(posts.length, 2);
+  reset([0, 0], [{ status: 429, body: { ok: false, error_code: 'RATE_LIMITED' } }]); const m2 = await fresh('h'); await m2.prepareLeadSession();
+  assert.equal((await m2.postLead('/x', lead)).status, 429); assert.equal(posts.length, 1, '429 is not retried');
+}
+
+// ---- profileLeadSync: a lead that could not be sent is kept and sent again, never dropped silently ----
+const sync = await import('../../src/runtime/profileLeadSync.mjs');
+const leadSession = await import('../../src/runtime/leadSession.mjs');
+Object.assign(leadSession.leadTiming, { pollMs: 5, rerequestMs: 60, waitMs: 120 });
+const profile = { name: 'TEST Founder', email: 'test@example.com', companyName: 'TEST Co', website: '' };
+const pendingRaw = () => storage.get(sync.STORAGE_PENDING_PROFILE_LEAD_KEY);
+{
+  // 9. Token never ready (challenge not solved): nothing posted, lead queued, status says it will retry.
+  reset(Array(50).fill(null), []);
+  const status = await sync.syncProfileCapture(profile);
+  assert.equal(posts.length, 0); assert.equal(status.ok, false); assert.equal(status.willRetry, true);
+  assert.ok(pendingRaw(), 'the lead is kept in this browser');
+  assert.equal(JSON.parse(pendingRaw()).profile.email, 'test@example.com');
+}
+{
+  // 10. Next visit: the queued lead is sent (with its ORIGINAL consent record) and the queue is cleared.
+  const originalConsent = JSON.parse(pendingRaw()).consent.consentedAt;
+  ts.plan = [0, 0, 0, 0]; posts = []; postReplies = [{ status: 200, body: { ok: true, intake_id: 'i1', profile_id: 'p1' } }];
+  await sync.flushPendingProfileLead();
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].body.consent.consentedAt, originalConsent, 'consent is not re-stamped');
+  assert.equal(pendingRaw(), undefined, 'cleared after a real success');
+  assert.equal(JSON.parse(storage.get(sync.STORAGE_PROFILE_CAPTURE_STATUS_KEY)).ok, true);
+}
+for (const [label, reply, queued] of [
+  ['network error', { throws: true }, true],
+  ['limit store down (503)', { status: 503, body: { ok: false, error_code: 'LIMITS_UNAVAILABLE' } }, true],
+  ['rate limited (429)', { status: 429, body: { ok: false, error_code: 'RATE_LIMITED' } }, true],
+  ['validation (400): retrying cannot help', { status: 400, body: { ok: false, error_code: 'VALIDATION_FAILED' } }, false],
+  ['guard accepted but Network OS down (202): not re-sent, it would double-write', { status: 202, body: { ok: false, error_code: 'NETWORK_OS_UNAVAILABLE' } }, false]
+]) {
+  reset([0, 0, 0, 0], [reply, reply, reply]);
+  await sync.syncProfileCapture(profile);
+  assert.equal(Boolean(pendingRaw()), queued, `${label}: queued=${queued}`);
+}
+console.log('lead session contracts passed');

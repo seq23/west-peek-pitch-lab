@@ -6,7 +6,6 @@
 //   field allow-list and caps, formula-safe cells, no upstream error text echoed.
 // In every refusal nothing reaches Network OS or the sheet door.
 import assert from 'node:assert/strict';
-import { resetMemoryStore } from '../../src/server/security/paidEndpointGuard.mjs';
 import * as session from '../../functions/api/session.js';
 import * as profile from '../../functions/api/pitch/profile-capture.js';
 import * as share from '../../functions/api/pitch/share.js';
@@ -15,7 +14,15 @@ import { addFounderToNetworkSheet } from '../../src/server/network/siteFormIntak
 
 const SHEET_URL = 'https://network.example.test/api/intake/site-form';
 const QUEUE = 'https://network.example.test/api/intake/pitch-lab';
+// A Map-backed stand-in for the PITCH_LAB_LIMITS KV binding (the guard refuses without one).
+const kvData = new Map();
+const fakeKv = {
+  get: async (key) => { const hit = kvData.get(key); return hit && hit.until > Date.now() ? hit.value : null; },
+  put: async (key, value, opts = {}) => { kvData.set(key, { value: String(value), until: Date.now() + (opts.expirationTtl || 60) * 1000 }); }
+};
+const resetMemoryStore = () => kvData.clear();
 const env = {
+  PITCH_LAB_LIMITS: fakeKv,
   PITCH_LAB_RENDER_SIGNING_SECRET: 's'.repeat(64),
   TURNSTILE_SECRET_KEY: 'turnstile-secret',
   TURNSTILE_SITE_KEY: 'turnstile-site',
@@ -169,6 +176,19 @@ resetMemoryStore();
   const r = await post(share, '/api/pitch/share', shareBody(), who, { token, e: broken });
   assert.equal(r.status, 503, 'rate-limit store outage must refuse');
   assert.equal(writes(), before);
+}
+
+// 5b. The limit store binding missing altogether -> 503 and a log line, never counted in memory.
+for (const [mod, path, build] of ENDPOINTS) {
+  const { PITCH_LAB_LIMITS, ...unbound } = env;
+  const who = visitor(); const token = await newToken(who, unbound); const before = writes(); const turnstileBefore = upstream.turnstile;
+  const logged = []; const realError = console.error; console.error = (...a) => logged.push(a.join(' '));
+  let r; try { r = await post(mod, path, build(), who, { token, e: unbound }); } finally { console.error = realError; }
+  assert.equal(r.status, 503, `${path}: no limit-store binding must refuse, not count in memory`);
+  assert.equal(r.body.error_code, 'LIMITS_UNAVAILABLE');
+  assert.ok(logged.some((l) => l.includes('PITCH_LAB_LIMITS')), `${path}: the missing binding is logged`);
+  assert.equal(writes(), before, `${path}: nothing reached Network OS or the sheet`);
+  assert.equal(upstream.turnstile, turnstileBefore, `${path}: refused before a single-use Turnstile token is spent`);
 }
 
 // 6. Body size and shape.
