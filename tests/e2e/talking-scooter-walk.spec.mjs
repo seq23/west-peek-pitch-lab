@@ -1,11 +1,13 @@
 // Customer-journey walk of "Scooter talks through your summary", as a first-time founder on a phone.
 // Real Playwright, real built preview, Chromium and WebKit; 390x844 (touch), 820x1180 (touch), 1440x900
-// and a 320x640 phone, light and dark. It presses "Generate AI card", waits for Scooter's face to move
-// and his audio to play, then scrolls the page to the footer.
+// and a 320x640 phone, light and dark. It presses "Generate AI card", waits for his recorded clips to play
+// in the call window one after another (a missing clip skipped, a quiet loop between them, each clip's
+// caption shown only once it plays), then scrolls the page to the footer. Video call or text, nothing else:
+// no audio element is ever created, and any /api/voice/ call fails the walk.
 //
-// Paid providers are NEVER called: /api/session, /api/pitch/story-card, /api/avatar/render and
-// /api/voice/render are answered here, and the audio is a generated tone served with Range support. What
-// is real: the page, the client code, the browser audio pipeline, the canvas mouth. The report
+// Paid providers are NEVER called: /api/session, /api/pitch/story-card, /api/avatar/render and the call
+// moments are answered here, and the clips are 2 s synthetic videos served with Range support. What is
+// real: the page, the client code, the browser video and Web Audio pipeline. The report
 // (test-results/talking-walk/reports/*.json) says which steps were proven live and which mocked.
 //
 // A run FAILS (WALK_ERROR) on any console error, page error, unhandled rejection, broken image or failed
@@ -29,7 +31,6 @@ const VIEWPORTS = [
   { name: '320', width: 320, height: 640, touch: true }
 ];
 const SCHEMES = ['light', 'dark'];
-const AUDIO_PATH = `/api/voice/audio/${'A'.repeat(43)}`;
 const report = [];
 
 const answers = {
@@ -49,16 +50,6 @@ const storyCard = {
 };
 const critique = { whatIsClear: 'The customer.', whatIsConfusing: 'The edge.', whatSoundsGeneric: 'The pitch.', needsStrongerProof: 'One traction number.', likelyObjection: 'Why you?', betterStoryAngle: 'Lead with the edge.', suggestedNextQuestion: 'What have you shipped?' };
 
-// 3 s of a 220 Hz tone shaped like four syllables, so the mouth has something to open and close on.
-function toneWav() {
-  const rate = 8000; const n = rate * 3; const buf = Buffer.alloc(44 + n * 2);
-  buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22);
-  buf.writeUInt32LE(rate, 24); buf.writeUInt32LE(rate * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
-  for (let i = 0; i < n; i += 1) { const t = i / rate; const env = 0.55 + 0.4 * Math.sin(2 * Math.PI * 1.5 * t); buf.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 220 * t) * env * 28000), 44 + i * 2); }
-  return buf;
-}
-const WAV = toneWav();
-
 // The call window's loops and clip are 2 s synthetic VP8 video made by ffmpeg (a missing ffmpeg stops the run
 // loudly). Mocked: the real loops are made once by .github/workflows/avatar-loops.yml and live in R2.
 const MEDIA_DIR = path.join(OUT, 'stub-media');
@@ -72,7 +63,16 @@ const LOOP_WEBM = fs.readFileSync(path.join(MEDIA_DIR, 'loop.webm'));
 const LOOP_MP4 = fs.readFileSync(path.join(MEDIA_DIR, 'loop.mp4'));
 const CLIP_WEBM = fs.readFileSync(path.join(MEDIA_DIR, 'clip.webm'));
 const POSTER = fs.readFileSync(path.join(MEDIA_DIR, 'poster.jpg'));
-const CLIP_PATH = '/api/clips/recorded/TEST-goodbye.webm';
+// His recorded clips (all the same 2 s test video). The verdict plays final-summary, then nod (a missing clip: 404,
+// skipped), then band_low; welcome and goodbye are one clip each.
+const clipPath = (id) => `/api/clips/recorded/TEST-${id}.webm`;
+const CLIP_PATH = clipPath('goodbye');
+const VERDICT_CLIPS = [
+  { id: 'final-summary', line: 'TEST caption: here is the short version of what I heard.' },
+  { id: 'nod', line: 'TEST caption: a clip that is missing and must never be captioned.' },
+  { id: 'band_low', line: 'TEST caption: it is not there yet, keep tightening.' }
+].map((clip) => ({ ...clip, url: clipPath(clip.id) }));
+const MISSING_CLIP = clipPath('nod');
 
 function serveBytes(route, bytes, type) {
   const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || '');
@@ -81,7 +81,9 @@ function serveBytes(route, bytes, type) {
   return route.fulfill({ status: 206, headers: { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${bytes.length}` }, body: bytes.subarray(start, end + 1) });
 }
 
-async function stubProviders(context, { voice, loops }) {
+// video: 'ok' = his clips exist; 'off' = no clip can be served (render 503, moments none). loops: 'on' | 'off'.
+// Any /api/voice/ call is unstubbed (503), which the walk counts as a WALK_ERROR: nothing may ask for a voice.
+async function stubProviders(context, { video, loops }) {
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     const json = (status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -89,20 +91,14 @@ async function stubProviders(context, { voice, loops }) {
       if (loops === 'off') return route.fulfill({ status: 404, contentType: 'text/plain', body: 'no loop' });
       return url.pathname.endsWith('.jpg') ? serveBytes(route, POSTER, 'image/jpeg') : url.pathname.endsWith('.mp4') ? serveBytes(route, LOOP_MP4, 'video/mp4') : serveBytes(route, LOOP_WEBM, 'video/webm');
     }
-    if (url.pathname === '/api/call/moment/welcome') return json(200, { route: 'voice-loop', audioUrl: AUDIO_PATH });
-    if (url.pathname === '/api/call/moment/goodbye') return json(200, { route: 'recorded', clipUrl: CLIP_PATH, tag: 'theme_ask' });
-    if (url.pathname === CLIP_PATH) return serveBytes(route, CLIP_WEBM, 'video/webm');
+    if (url.pathname === '/api/call/moment/welcome') return json(200, video === 'ok' ? { route: 'recorded', clipUrl: clipPath('welcome'), tag: 'welcome' } : { route: 'none' });
+    if (url.pathname === '/api/call/moment/goodbye') return json(200, video === 'ok' ? { route: 'recorded', clipUrl: CLIP_PATH, tag: 'goodbye' } : { route: 'none' });
+    if (url.pathname === MISSING_CLIP) return route.fulfill({ status: 404, contentType: 'text/plain', body: 'clip not rendered yet' });
+    if (url.pathname.startsWith('/api/clips/recorded/TEST-')) return serveBytes(route, CLIP_WEBM, 'video/webm');
     if (url.hostname === 'challenges.cloudflare.com') return route.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.turnstile={render(){return "w"},getResponse(){return "t"},reset(){}};' });
     if (url.pathname === '/api/session') return json(200, { sessionToken: 'TEST-session', turnstileSiteKey: '' });
     if (url.pathname === '/api/pitch/story-card') return json(200, { status: 'ok', storyCard, critique, storyStrengthSignals: [{ category: 'Clarity', signal: 'Clear', guidance: 'Keep it short.' }], finalScooterSummary: { script: 'TEST. Here is what I am hearing. Add one proof point.', scriptId: 'TEST-script' } });
-    if (url.pathname === '/api/avatar/render') return json(200, { route: 'voice-still', status: 'avatar_use_voice' });
-    if (url.pathname === '/api/voice/render') return voice === 'ok' ? json(200, { voiceReady: true, audioUrl: AUDIO_PATH, audioContentType: 'audio/wav' }) : json(503, { status: 'voice_unavailable' });
-    if (url.pathname === AUDIO_PATH) {
-      const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || '');
-      if (!range) return route.fulfill({ status: 200, headers: { 'content-type': 'audio/wav', 'accept-ranges': 'bytes' }, body: WAV });
-      const start = Number(range[1]); const end = Math.min(range[2] ? Number(range[2]) : WAV.length - 1, WAV.length - 1);
-      return route.fulfill({ status: 206, headers: { 'content-type': 'audio/wav', 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${WAV.length}` }, body: WAV.subarray(start, end + 1) });
-    }
+    if (url.pathname === '/api/avatar/render') return video === 'ok' ? json(200, { status: 'avatar_clip_ready', route: 'recorded', clips: VERDICT_CLIPS, clipTag: VERDICT_CLIPS[0].id, clipUrl: VERDICT_CLIPS[0].url }) : json(503, { status: 'avatar_unavailable' });
     if (url.pathname.startsWith('/api/')) return json(503, { status: 'unstubbed', path: url.pathname }); // a surprise call is a WALK_ERROR below
     return route.continue();
   });
@@ -112,10 +108,10 @@ const INSTRUMENT = () => {
   window.__cls = 0; window.__plays = [];
   try { new PerformanceObserver((list) => { for (const e of list.getEntries()) if (!e.hadRecentInput) { window.__cls += e.value; (window.__shifts ||= []).push(`${e.value.toFixed(3)} ${(e.sources || []).map((x) => { const n = x.node; return n ? `${n.nodeName.toLowerCase()}.${String(n.className || '').split(' ')[0]}` : '?'; }).join(',')}`); } }).observe({ type: 'layout-shift', buffered: true }); } catch {}
   const play = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function patched(...args) { if (this instanceof HTMLAudioElement) window.__audioEl = this; window.__plays.push(String(this.src || this.currentSrc).slice(-120)); return play.apply(this, args); };
+  HTMLMediaElement.prototype.play = function patched(...args) { if (this instanceof HTMLAudioElement) (window.__audioEls ||= []).push(String(this.src || this.currentSrc));window.__plays.push(String(this.src || this.currentSrc).slice(-120)); return play.apply(this, args); };
   // The call window, sampled every 50 ms once the LISTEN loop has played: the frame must exist, LISTEN must stay
   // playing and fully opaque (so no black frame can show), and the speaking ring must have moved while he spoke.
-  window.__call = { samples: 0, breaks: [], ringMax: 0, states: [], sources: [], momentSrc: '', listenTimes: [] };
+  window.__call = { samples: 0, breaks: [], ringMax: 0, states: [], sources: [], momentSrc: '', momentSrcs: [], listenTimes: [] };
   setInterval(() => {
     const root = document.querySelector('[data-call-window]'); if (!root) return;
     const listen = root.querySelector('[data-call-listen]'); const moment = root.querySelector('[data-call-moment-video]');
@@ -127,14 +123,12 @@ const INSTRUMENT = () => {
     if (getComputedStyle(listen).opacity !== '1' || getComputedStyle(listen).visibility === 'hidden') c.breaks.push('LISTEN loop not opaque');
     const state = `${root.dataset.callState}:${root.dataset.callMoment || ''}`; if (c.states[c.states.length - 1] !== state) c.states.push(state);
     if (root.dataset.callSource && !c.sources.includes(root.dataset.callSource)) c.sources.push(root.dataset.callSource);
-    if (root.dataset.callState === 'speaking') { c.momentSrc = moment.currentSrc; }
+    if (root.dataset.callState === 'speaking') { c.momentSrc = moment.currentSrc; const p = new URL(moment.currentSrc, location.href).pathname; if (p && c.momentSrcs[c.momentSrcs.length - 1] !== p) c.momentSrcs.push(p); }
     c.ringMax = Math.max(c.ringMax, Number(root.style.getPropertyValue('--call-ring')) || 0);
     c.listenTimes.push(listen.currentTime);
   }, 50);
   window.addEventListener('unhandledrejection', (e) => { (window.__rejections = window.__rejections || []).push(String(e.reason && e.reason.message || e.reason)); });
 };
-
-async function canvasHash(page) { return page.evaluate(() => { const c = document.querySelector('[data-talking-canvas]'); return c && c.width ? c.toDataURL('image/png').length + ':' + c.toDataURL('image/png').slice(-96) : ''; }); }
 
 async function scrollCheck(page, problems, shoot) {
   const geometry = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, vh: window.innerHeight }));
@@ -204,24 +198,30 @@ async function frameChecks(page, problems, where, { scroll }) {
   if (!(f.radius >= 8)) problems.push(`CALL_WINDOW ${where}: frame is not rounded (${f.radius}px)`);
   return f;
 }
-
-// The moment must start (pressing "Hear Scooter" when the browser asks for it), then he must be back on LISTEN.
-async function walkMoment(page, problems, kind, { source, touch, ring = true }) {
-  const started = () => window.__call.states.some((s) => s === `speaking:${kind}`);
+// Every moment must start (pressing "Hear Scooter" when the browser asks for it), play its clips, then he is back on LISTEN.
+async function walkMoment(page, problems, kind, { clips, touch, ring = true }) {
+  // clips = the clip paths that must have played, in this order (a skipped one is simply not listed).
   try {
     await page.waitForFunction(() => { const h = document.querySelector('[data-call-hear]'); return window.__call.states.some((s) => s.startsWith('speaking:')) || (h && !h.hidden); }, null, { timeout: 20_000 });
     if (await page.locator('[data-call-hear]').isVisible()) { if (touch) await page.locator('[data-call-hear]').tap(); else await page.locator('[data-call-hear]').click(); }
     await page.waitForFunction((k) => window.__call.states.some((s) => s === `speaking:${k}`), kind, { timeout: 20_000 });
+    await page.waitForFunction((n) => window.__call.momentSrcs.length >= n, clips.length, { timeout: 30_000 });
     await page.waitForFunction(() => /^listening/.test(window.__call.states[window.__call.states.length - 1] || ''), null, { timeout: 20_000 });
-  } catch (e) { problems.push(`CALL_WINDOW ${kind}: video did not play and return to LISTEN (states: ${JSON.stringify(await page.evaluate(() => window.__call.states))})`); return null; }
+  } catch (e) { problems.push(`CALL_WINDOW ${kind}: video did not play and return to LISTEN (states: ${JSON.stringify(await page.evaluate(() => window.__call.states))}, clips: ${JSON.stringify(await page.evaluate(() => window.__call.momentSrcs))})`); return null; }
   const c = await page.evaluate(() => ({ ...window.__call, listenMoved: new Set(window.__call.listenTimes).size > 1 }));
-  if (!c.sources.includes(source)) problems.push(`CALL_WINDOW ${kind}: played from ${JSON.stringify(c.sources)}, wanted ${source}`);
-  if (source === 'recorded' && !c.momentSrc.endsWith(CLIP_PATH)) problems.push(`CALL_WINDOW ${kind}: recorded clip not on screen (${c.momentSrc})`);
-  if (source === 'generated' && !/\/api\/avatar\/loop\/talk\.(mp4|webm)$/.test(c.momentSrc)) problems.push(`CALL_WINDOW ${kind}: generated TALK loop not on screen (${c.momentSrc})`);
+  if (!c.sources.includes('recorded')) problems.push(`CALL_WINDOW ${kind}: played from ${JSON.stringify(c.sources)}, wanted recorded`);
+  if (JSON.stringify(c.momentSrcs) !== JSON.stringify(clips)) problems.push(`CALL_WINDOW ${kind}: clips played ${JSON.stringify(c.momentSrcs)}, wanted ${JSON.stringify(clips)} in that order`);
+  if (clips.length > 1) {
+    // Between two clips he is back on the quiet LISTEN loop, never a freeze or a black frame.
+    const speaks = c.states.map((s, i) => (s === `speaking:${kind}` ? i : -1)).filter((i) => i >= 0);
+    const gap = speaks.length > 1 && c.states.slice(speaks[0] + 1, speaks[speaks.length - 1]).some((s) => /^listening/.test(s));
+    if (!gap) problems.push(`CALL_WINDOW ${kind}: no LISTEN loop between his clips (states: ${JSON.stringify(c.states)})`);
+  }
   if (c.breaks.length) problems.push(`CALL_WINDOW ${kind}: black-frame risk: ${[...new Set(c.breaks)].join(', ')}`);
   if (ring && !(c.ringMax > 0)) problems.push(`CALL_WINDOW ${kind}: the speaking ring never moved`);
   return c;
 }
+
 
 fs.mkdirSync(path.join(OUT, 'film'), { recursive: true });
 fs.mkdirSync(path.join(OUT, 'video'), { recursive: true });
@@ -232,12 +232,12 @@ for (const browserName of BROWSERS) {
     for (const scheme of SCHEMES) {
       for (const variant of ['ok', 'off', 'noloops']) {
         // The failure cases need only the two phone widths; the others add time and no new claim.
-        // 'noloops' = the loops are not in R2 yet: the old canvas mouth warp is the fallback and must still talk.
+        // 'off' = no clip can be served: video call or text, so it must end as text. 'noloops' = the loop files are not in R2 yet: the photo shows, his clips still play over it.
         if (variant !== 'ok' && !['390', '320'].includes(vp.name)) continue;
         if (variant === 'noloops' && scheme !== 'light') continue;
-        const voice = variant === 'off' ? 'off' : 'ok';
+        const video = variant === 'off' ? 'off' : 'ok';
         const loops = variant === 'noloops' ? 'off' : 'on';
-        const label = `${browserName} ${vp.name}px ${scheme} ${variant === 'ok' ? 'voice-ok' : variant === 'off' ? 'voice-off' : 'noloops'}`;
+        const label = `${browserName} ${vp.name}px ${scheme} ${variant === 'ok' ? 'clips-ok' : variant === 'off' ? 'clips-off' : 'noloops'}`;
         test(`talking Scooter walk: ${label}`, async ({ playwright }) => {
           test.setTimeout(150_000);
           const browser = await playwright[browserName].launch();
@@ -246,20 +246,21 @@ for (const browserName of BROWSERS) {
             recordVideo: { dir: path.join(OUT, 'video'), size: { width: Math.min(vp.width, 800), height: Math.min(vp.height, 800) } }
           });
           const problems = [];
-          const expectedFailure = voice === 'off' ? '/api/voice/render' : null;
+          const expectedFailure = video === 'off' ? '/api/avatar/render' : null;
+          const expected404 = (u) => u.endsWith(MISSING_CLIP) || (loops === 'off' && u.includes('/api/avatar/loop/'));
           await context.addInitScript(INSTRUMENT);
           await context.addInitScript((a) => {
             localStorage.setItem('west-peek-pitch-lab.phase3.answers.v1', JSON.stringify(a));
             localStorage.setItem('west-peek-pitch-lab.founder-profile.v1', JSON.stringify({ name: 'TEST Founder', email: 'test-founder@example.com', companyName: 'TEST Co', website: '' }));
             localStorage.setItem('west-peek-pitch-lab.deck-context.v1', JSON.stringify({ deck_provided: false, deck_context_used: false }));
           }, answers);
-          await stubProviders(context, { voice, loops });
+          await stubProviders(context, { video, loops });
           const page = await context.newPage();
           const origin = new URL(BASE).origin;
-          page.on('console', (m) => { if (m.type() !== 'error') return; if (expectedFailure && /status of 503/.test(m.text())) return; if (loops === 'off' && /status of 404/.test(m.text())) return; problems.push(`WALK_ERROR console error: ${m.text().slice(0, 160)}`); });
+          page.on('console', (m) => { if (m.type() !== 'error') return; const at = m.location()?.url || ''; if (expectedFailure && /status of 503/.test(m.text()) && at.endsWith(expectedFailure)) return; if (/status of 404/.test(m.text()) && expected404(at)) return; problems.push(`WALK_ERROR console error: ${m.text().slice(0, 160)}`); });
           page.on('pageerror', (e) => problems.push(`WALK_ERROR pageerror: ${String(e.message).slice(0, 160)}`));
-          page.on('requestfailed', (r) => { if (/\.(mp3|wav|webm|mp4)$|\/api\/voice\/audio\/|\/api\/avatar\/loop\//.test(r.url()) && /ABORTED|aborted|cancel/i.test(r.failure()?.errorText || '')) return; problems.push(`WALK_ERROR request failed: ${r.url().slice(0, 100)} ${r.failure()?.errorText}`); });
-          page.on('response', (r) => { if (loops === 'off' && r.status() === 404 && r.url().includes('/api/avatar/loop/')) return; if (r.status() >= 400 && r.url().startsWith(origin) && !(expectedFailure && r.url().endsWith(expectedFailure) && r.status() === 503)) problems.push(`WALK_ERROR ${r.status()} ${r.url().slice(0, 100)}`); });
+          page.on('requestfailed', (r) => { if (/\.(webm|mp4)$|\/api\/avatar\/loop\//.test(r.url()) && /ABORTED|aborted|cancel/i.test(r.failure()?.errorText || '')) return; problems.push(`WALK_ERROR request failed: ${r.url().slice(0, 100)} ${r.failure()?.errorText}`); });
+          page.on('response', (r) => { if (r.status() === 404 && expected404(r.url())) return; if (r.status() >= 400 && r.url().startsWith(origin) && !(expectedFailure && r.url().endsWith(expectedFailure) && r.status() === 503)) problems.push(`WALK_ERROR ${r.status()} ${r.url().slice(0, 100)}`); });
           const film = (step) => path.join(OUT, 'film', `story-card-${vp.name}-${scheme}-${browserName}-${variant}-${step}.png`);
           const shoot = async (step) => { await page.screenshot({ path: film(step) }); };
           const steps = [];
@@ -271,9 +272,10 @@ for (const browserName of BROWSERS) {
               await page.waitForSelector('[data-call-window]');
               await frameChecks(page, problems, 'the lobby', { scroll: true });
               await page.waitForFunction(() => window.__call.samples > 3, null, { timeout: 20_000 }).catch(() => problems.push('CALL_WINDOW lobby: the LISTEN loop never played'));
-              const welcome = await walkMoment(page, problems, 'welcome', { source: 'generated', touch: vp.touch });
+              const welcome = video === 'ok' ? await walkMoment(page, problems, 'welcome', { clips: [clipPath('welcome')], touch: vp.touch }) : null;
+              if (video === 'off') { await page.waitForTimeout(2500); const lobby = await page.evaluate(() => window.__call.states); if (lobby.some((s) => s.startsWith('speaking:'))) problems.push('CALL_WINDOW lobby: he spoke although no clip exists (' + JSON.stringify(lobby) + ')'); }
               await shoot('00a-welcome-done');
-              if (welcome && !welcome.listenMoved) problems.push('CALL_WINDOW lobby: the LISTEN loop is not advancing');
+              if (video === 'ok' && welcome && !welcome.listenMoved) problems.push('CALL_WINDOW lobby: the LISTEN loop is not advancing');
               if (!((await page.locator('[data-scooter-companion-script]').first().innerText()).trim().length > 20)) problems.push('CALL_WINDOW lobby: no written welcome (chat text) on the page');
               const cls = await page.evaluate(() => window.__cls); if (cls > 0.125) problems.push(`SCROLL_JUMP lobby layout shift ${cls.toFixed(3)} is above 0.125`);
               steps.push({ step: 'welcome video played, then LISTEN loop', proof: 'real <video> elements, mocked loop/clip bytes' });
@@ -291,58 +293,49 @@ for (const browserName of BROWSERS) {
             await page.waitForSelector('[data-final-scooter-summary]', { timeout: 15_000 });
             steps.push({ step: 'written card shown', proof: 'mocked story-card reply, real client rendering' });
             await shoot('02-card-written');
-            if (voice === 'ok' && callOn) {
-              // 2. Verdict (video moment 2 of 3): the TALK loop plays in the call window, the audio is the voice line.
-              await page.waitForFunction(() => window.__call.states.some((s) => s === 'speaking:verdict'), null, { timeout: 20_000 });
-              await page.waitForFunction(() => window.__audioEl && !window.__audioEl.paused && window.__audioEl.currentTime > 0.3, null, { timeout: 15_000 });
-              await frameChecks(page, problems, 'the verdict (as scrolled by the page itself)', { scroll: false });
-              await shoot('03-verdict-speaking');
-              const verdict = await walkMoment(page, problems, 'verdict', { source: 'generated', touch: vp.touch });
-              steps.push({ step: 'verdict video played in the call window, then LISTEN loop', proof: 'real <video>, real Web Audio analyser, mocked voice reply' });
-              if (verdict && !verdict.listenMoved) problems.push('CALL_WINDOW verdict: the LISTEN loop is not advancing');
-              if ((await page.locator('[data-talking-canvas]').count()) && (await page.locator('[data-talking-canvas]').first().isVisible())) problems.push('CALL_WINDOW verdict: the old canvas face is shown beside the call window (replace, never stack)');
-              if (!(await page.locator('[data-final-scooter-summary]').isVisible())) problems.push('CALL_WINDOW verdict: the written summary (chat text) is not on the page');
-              const plays = await page.evaluate(() => window.__plays);
-              if (!plays.some((p) => p.includes('/api/voice/audio/'))) problems.push(`WALK_ERROR the voice audio was never played (plays: ${plays.join(' | ')})`);
-              const text = await page.locator('[data-avatar-status]').innerText();
-              if (/unavailable/.test(text)) problems.push(`WALK_ERROR voice shown as unavailable while it played: ${text}`);
-            } else if (voice === 'ok') {
-              await page.waitForSelector('[data-talking-canvas]', { state: 'visible', timeout: 15_000 });
-              await page.waitForFunction(() => window.__audioEl && !window.__audioEl.paused && window.__audioEl.currentTime > 0.3, null, { timeout: 15_000 });
-              steps.push({ step: 'Scooter audio playing', proof: 'real browser audio element, generated tone, mocked voice reply' });
-              const resting = await canvasHash(page);
-              let moved = false;
-              for (let i = 0; i < 40 && !moved; i += 1) { await page.waitForTimeout(100); moved = (await canvasHash(page)) !== resting; }
-              await shoot('03-talking');
-              if (!callOn) {
-                // No loop files in R2: no empty video box. The photo shows, the LISTEN video is hidden, the voice still plays.
+            const lines = VERDICT_CLIPS.filter((clip) => clip.url !== MISSING_CLIP).map((clip) => clip.line);
+            const captionTexts = () => page.locator('[data-clip-captions] li').allInnerTexts();
+            if (video === 'ok') {
+              // 2. Verdict (video moment 2 of 3): his clips play in the call window one after another; the one that is
+              // missing is skipped; each caption shows only when its own clip plays; the written summary stays.
+              await page.waitForFunction(() => document.querySelector('[data-call-window]')?.dataset.callState === 'speaking' || document.querySelector('[data-clip-captions] li') || (document.querySelector('[data-call-hear]') && !document.querySelector('[data-call-hear]').hidden), null, { timeout: 20_000 });
+              if (callOn) {
+                await frameChecks(page, problems, 'the verdict (as scrolled by the page itself)', { scroll: false });
+                await shoot('03-verdict-speaking');
+                const verdict = await walkMoment(page, problems, 'verdict', { clips: VERDICT_CLIPS.filter((clip) => clip.url !== MISSING_CLIP).map((clip) => clip.url), touch: vp.touch });
+                steps.push({ step: 'verdict clips played in order in the call window, the missing one skipped, LISTEN loop between', proof: 'real <video>, real Web Audio analyser, mocked clip bytes' });
+                if (verdict && !verdict.listenMoved) problems.push('CALL_WINDOW verdict: the LISTEN loop is not advancing');
+              } else {
+                // No loop files in R2: no empty video box. The photo shows, the LISTEN video is hidden, his clips still play over it.
+                await page.waitForFunction((n) => document.querySelectorAll('[data-clip-captions] li').length >= n, lines.length, { timeout: 30_000 }).catch(() => problems.push('CALL_WINDOW noloops: his clips did not play over the photo'));
                 const win = await page.evaluate(() => { const r = document.querySelector('[data-call-window]'); const l = r && r.querySelector('[data-call-listen]'); return { has: !!r, loops: r ? r.dataset.callLoops : '', listenShown: !!l && getComputedStyle(l).display !== 'none' && l.getBoundingClientRect().height > 0, photo: !!document.querySelector('.call-photo') }; });
                 if (win.has && win.listenShown) problems.push('CALL_WINDOW noloops: an empty LISTEN video box is on screen when the loop files are missing');
                 if (!win.photo) problems.push('CALL_WINDOW noloops: no photo of Scooter shows when the loop files are missing');
+                await shoot('03-noloops-verdict');
               }
-              const seen = await page.evaluate(() => { const c = document.querySelector('[data-talking-canvas]'); const r = c.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { inView: r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth, uncovered: top === c }; });
-              if (!seen.inView || !seen.uncovered) problems.push(`WALK_ERROR Scooter's face is not on screen and uncovered while he talks (inView=${seen.inView}, uncovered=${seen.uncovered})`);
-              if (!moved) problems.push('WALK_ERROR the canvas never changed while the audio played: Scooter\'s mouth did not move');
-              else steps.push({ step: 'mouth moved with the audio', proof: 'real Web Audio analyser on the real element' });
-              const plays = await page.evaluate(() => window.__plays);
-              if (!plays.some((p) => p.includes('/api/voice/audio/'))) problems.push(`WALK_ERROR the voice audio was never played (plays: ${plays.join(' | ')})`);
-              const text = await page.locator('[data-avatar-status]').innerText();
-              if (/unavailable/.test(text)) problems.push(`WALK_ERROR voice shown as unavailable while it played: ${text}`);
+              if (!(await page.locator('[data-final-scooter-summary]').isVisible())) problems.push('CALL_WINDOW verdict: the written summary (chat text) is not on the page');
+              // Captions: exactly the clips that played, in order; the missing clip's line is never shown.
+              const shown = await captionTexts();
+              if (JSON.stringify(shown) !== JSON.stringify(lines)) problems.push(`WALK_ERROR captions ${JSON.stringify(shown)} do not match the clips that played ${JSON.stringify(lines)}`);
+              const status = await page.locator('[data-avatar-status]').innerText();
+              if (/unavailable|not available/i.test(status)) problems.push(`WALK_ERROR video shown as unavailable while it played: ${status}`);
             } else {
-              await page.waitForFunction(() => /voice is unavailable/i.test((document.querySelector('[data-avatar-status]') || {}).textContent || '') || /unavailable right now/i.test((document.querySelector('[data-avatar-status]') || {}).textContent || ''), null, { timeout: 15_000 });
+              // No clip can be served: video call or text. The written summary is the whole reply, the note says so, and he never speaks.
+              await page.waitForFunction(() => /video clips are not available/i.test((document.querySelector('[data-avatar-status]') || {}).textContent || ''), null, { timeout: 15_000 });
               const text = await page.locator('[data-avatar-status]').innerText();
-              expect(text).toContain('can’t speak your summary');
-              expect(await page.locator('[data-talking-stage]').isHidden()).toBe(true);
+              expect(text).toContain('The written feedback above is Scooter’s full reply');
               expect(await page.locator('[data-final-scooter-summary]').isVisible()).toBe(true);
-              steps.push({ step: 'voice failure shows the plain line, written feedback stays', proof: 'mocked 503 from the voice route' });
-              await shoot('03-voice-unavailable');
-              if (callOn) {
-                await frameChecks(page, problems, 'the verdict with the voice down', { scroll: true });
-                const states = await page.evaluate(() => window.__call.states);
-                if (states.some((s) => s === 'speaking:verdict')) problems.push('CALL_WINDOW verdict: he "spoke" although the voice was down');
-                if (!/^listening/.test(states[states.length - 1] || 'listening')) problems.push(`CALL_WINDOW verdict: stuck mid-moment with the voice down (${JSON.stringify(states)})`);
-              }
+              expect(await page.locator('[data-clip-captions] li').count()).toBe(0);
+              steps.push({ step: 'no clip: the plain note shows, written feedback stays, no captions', proof: 'mocked 503 from the render route' });
+              await shoot('03-text-only');
+              await frameChecks(page, problems, 'the verdict with no clips', { scroll: true });
+              const states = await page.evaluate(() => window.__call.states);
+              if (states.some((s) => s.startsWith('speaking:'))) problems.push(`CALL_WINDOW verdict: he "spoke" although no clip exists (${JSON.stringify(states)})`);
+              if (!/^listening/.test(states[states.length - 1] || 'listening')) problems.push(`CALL_WINDOW verdict: stuck mid-moment with no clips (${JSON.stringify(states)})`);
             }
+            // Never audio over a still: no <audio> element was ever played by the page, whatever happened above.
+            const audioEls = await page.evaluate(() => window.__audioEls || []);
+            if (audioEls.length) problems.push(`WALK_ERROR an audio element played (${audioEls.join(' | ')}): his voice may only come from a video clip`);
             const footer = await scrollCheck(page, problems, (s) => shoot(`04-${s}`));
             steps.push({ step: 'scrolled to the footer', proof: `real page; footer link ${footer.height || 0}px tall` });
             const end = await page.evaluate(() => ({ cls: window.__cls, rejections: window.__rejections || [], broken: [...document.images].filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.getAttribute('src')), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
@@ -356,7 +349,7 @@ for (const browserName of BROWSERS) {
               await page.waitForSelector('[data-call-window]');
               await frameChecks(page, problems, 'the share step', { scroll: true });
               await page.waitForFunction(() => window.__call.samples > 3, null, { timeout: 20_000 }).catch(() => problems.push('CALL_WINDOW share: the LISTEN loop never played'));
-              const goodbye = await walkMoment(page, problems, 'goodbye', { source: 'recorded', touch: vp.touch, ring: browserName !== 'webkit' }) // WebKit's headless build feeds the analyser nothing from a <video> clip; the welcome and verdict rings are still checked there;
+              const goodbye = video === 'ok' ? await walkMoment(page, problems, 'goodbye', { clips: [CLIP_PATH], touch: vp.touch, ring: browserName !== 'webkit' }) : await page.waitForTimeout(2500).then(async () => { const s = await page.evaluate(() => window.__call.states); if (s.some((x) => x.startsWith('speaking:'))) problems.push('CALL_WINDOW share: he spoke although no clip exists'); return null; }) // WebKit's headless build feeds the analyser nothing from a <video> clip; the welcome and verdict rings are still checked there;
               await shoot('05-goodbye-done');
               if (goodbye && !goodbye.listenMoved) problems.push('CALL_WINDOW share: the LISTEN loop is not advancing');
               if (!((await page.locator('[data-scooter-companion-script]').first().innerText()).trim().length > 20)) problems.push('CALL_WINDOW share: no written goodbye (chat text) on the page');
@@ -365,15 +358,15 @@ for (const browserName of BROWSERS) {
               if (last.overflow > 1) problems.push(`WALK_ERROR share page scrolls sideways by ${last.overflow}px`);
               steps.push({ step: 'goodbye clip played, three moments, one call window', proof: 'real <video>, mocked clip bytes' });
             }
-            report.push({ label, ok: problems.length === 0, problems, cls: end.cls, steps, liveProven: ['page and client code', 'browser audio and canvas'], mocked: ['/api/session', '/api/pitch/story-card', '/api/avatar/render', '/api/voice/render', voice === 'ok' ? 'voice audio bytes (generated tone)' : '503 on voice'] });
+            report.push({ label, ok: problems.length === 0, problems, cls: end.cls, steps, liveProven: ['page and client code', 'browser video playback and Web Audio ring'], mocked: ['/api/session', '/api/pitch/story-card', '/api/avatar/render', '/api/call/moment/*', video === 'ok' ? 'clip bytes (2 s test video)' : '503 on render, moments none'] });
           } catch (error) {
             problems.push(`WALK_ERROR the journey stopped: ${String(error.message).split('\n')[0]}`);
             try { await shoot('99-stopped'); problems.push(`page said: ${(await page.locator('[data-ai-story-card-root]').innerText()).slice(0, 200)}`); } catch {}
           } finally {
             fs.writeFileSync(path.join(OUT, 'reports', `${vp.name}-${scheme}-${browserName}-${variant}.json`), JSON.stringify(report, null, 2));
-            const video = page.video();
+            const recording = page.video();
             await context.close();
-            try { if (video) await video.saveAs(path.join(OUT, 'video', `story-card-${vp.name}-${scheme}-${browserName}-${variant}.webm`)); } catch {}
+            try { if (recording) await recording.saveAs(path.join(OUT, 'video', `story-card-${vp.name}-${scheme}-${browserName}-${variant}.webm`)); } catch {}
             await browser.close();
           }
           expect(problems, problems.join('\n')).toEqual([]);

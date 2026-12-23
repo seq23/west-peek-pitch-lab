@@ -15,7 +15,7 @@ on:
     paths:
       - 'tests/e2e/talking-scooter-walk.spec.mjs'
       - '.github/workflows/talking-walk.yml'
-      - 'src/runtime/talkingScooter.mjs'
+      - 'src/runtime/audioLevel.mjs'
       - 'src/runtime/aiStoryCardClient.mjs'
       - 'src/runtime/callWindow.mjs'
       - 'src/runtime/scooterPip.mjs'

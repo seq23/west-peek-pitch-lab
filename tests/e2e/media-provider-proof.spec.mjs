@@ -62,22 +62,19 @@ test.describe('MVP v1 live media proof — headed when requested', () => {
       moment: 'welcome',
       text: 'Welcome to West Peek Pitch Lab. Good products need good stories. Tell me what you are building, and let us sharpen the story.'
     });
-    expect([200, 400, 503]).toContain(voiceRender.response.status());
+    // Visitors never trigger a voice render (clips are rendered once and reused): always refused, with no audio.
+    expect([401, 403]).toContain(voiceRender.response.status());
+    expect(JSON.stringify(voiceRender.json)).not.toMatch(/audioBase64|audioUrl/);
 
     const avatarRender = await postJson(request, '/api/avatar/render', {
       moment: 'final_summary',
       text: 'Here is what I am hearing. The customer is clear, but the proof needs to get sharper before you share. Add one concrete traction point so the story is easier to believe.'
     });
-    expect([200, 202, 400, 429, 503]).toContain(avatarRender.response.status());
+    expect([200, 400, 401, 429, 503]).toContain(avatarRender.response.status());
 
     if (live) {
-      expect(voice.configured, `Live proof requires ElevenLabs voice configured. Status: ${JSON.stringify(voice)}`).toBeTruthy();
-      expect(voiceRender.response.status(), `Live proof requires a real voice render. Body: ${JSON.stringify(voiceRender.json)}`).toBe(200);
-      expect(voiceRender.json.voiceReady).toBe(true);
-      expect(String(voiceRender.json.audioBase64 || voiceRender.json.audioUrl || '').length).toBeGreaterThan(40);
-
       expect(avatar.configured, `Live proof requires a configured/proven avatar provider. Status: ${JSON.stringify(avatar)}`).toBeTruthy();
-      expect([200, 202], `Live proof requires a free route (200) or a queued render (202). Body: ${JSON.stringify(avatarRender.json)}`).toContain(avatarRender.response.status());
+      expect([200], `Live proof requires his recorded clips (200). Body: ${JSON.stringify(avatarRender.json)}`).toContain(avatarRender.response.status());
       expect(avatarRender.json.status).toMatch(/avatar_render_queued|avatar_ready|avatar_use_voice|avatar_clip_ready/);
     } else {
       expect(JSON.stringify(voiceRender.json) + JSON.stringify(avatarRender.json)).not.toMatch(/fake.*success|avatarReady":true.*unavailable|voiceReady":true.*unavailable/i);

@@ -89,16 +89,22 @@ const card = await call(storyCard, req('/api/pitch/story-card', { who: founder, 
 assert.equal(card.status, 200, 'valid story card passes');
 const scriptId = card.body.finalScooterSummary?.scriptId;
 assert.ok(scriptId, 'story card returns a scriptId for the server-generated summary');
+// Her ruling 23 Dec 2026: nothing is rendered per visitor. A visitor's voice render is refused even for their own script.
 const spoken = await call(voice, req('/api/voice/render', { who: founder, token, body: { scriptId } }));
-assert.equal(spoken.status, 200, 'voice renders the server-generated script');
-assert.equal(calls.fish, 1);
-const again = await call(voice, req('/api/voice/render', { who: founder, token, body: { scriptId } }));
-assert.equal(again.status, 200); assert.equal(again.body.cached, true, 'repeat render is served from the R2 cache'); assert.match(again.body.audioUrl, /^\/api\/voice\/audio\//);
-assert.equal(calls.fish, 1, 'a cached repeat costs nothing');
+assert.equal(spoken.status, 403, 'a visitor voice render is refused');
+assert.equal(spoken.body.status, 'visitor_renders_off'); assert.equal(spoken.body.voiceReady, false);
+assert.equal(calls.fish, 0, 'no voice provider call for a visitor');
+// No clip in R2 yet: the avatar route says unavailable (the text stays), never a voice over the photo.
+const noClips = await call(avatar, req('/api/avatar/render', { who: founder, token, body: { scriptId } }));
+assert.equal(noClips.status, 503, 'no recorded clip yet: unavailable, the written reply stands');
+assert.equal(noClips.body.avatarReady, false); assert.equal(noClips.body.audioUrl, undefined);
+// Clips exist: the plan stored with the script (his opener first) plays, in order, from R2 only.
+bucket.objects.set('clips/final-summary.mp4', { bytes: new Uint8Array([1]) });
 const avatarReply = await call(avatar, req('/api/avatar/render', { who: founder, token, body: { scriptId } }));
-assert.equal(avatarReply.status, 200, 'avatar answers with the free route');
-assert.equal(avatarReply.body.route, 'voice-still', 'no recorded clip yet: Scooter\'s cloned voice over his photo');
-assert.equal(calls.did, 0, 'paid video (D-ID) is never called by default');
+assert.equal(avatarReply.status, 200, 'avatar answers with his recorded clips');
+assert.equal(avatarReply.body.route, 'recorded');
+assert.equal(avatarReply.body.clips[0].id, 'final-summary'); assert.match(avatarReply.body.clips[0].url, /^\/api\/avatar\/clip\//);
+assert.equal(calls.fish + calls.did, 0, 'paid video and voice are never called by a visitor');
 
 // Another visitor cannot borrow this visitor's script.
 const other = visitor();

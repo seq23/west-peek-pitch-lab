@@ -4,7 +4,7 @@
 // should be able to push a button to get him to greet you and help with u the initial steps no?"
 //
 // Real Playwright against the BUILT site, Chromium and WebKit, at 320, 390 and 1440 wide. Paid providers are
-// never called: every /api/* call is answered here (loops, the welcome moment and its audio are stubs).
+// never called: every /api/* call is answered here (loops, the welcome moment and its recorded clip are stubs).
 // Rows (each one has a mutation that turns it red, see the PR body):
 //   SQUARE    the tile is a 96 px (phone) or 160 px (desktop) square, width equals height within 2 px
 //   FACE      his face is in it: the photo has loaded and the tile's centre belongs to the call window
@@ -29,7 +29,7 @@ const VIEWPORTS = [
   { name: '390', width: 390, height: 844, touch: true, side: 96 },
   { name: '1440', width: 1440, height: 900, touch: false, side: 160 }
 ];
-const AUDIO_PATH = `/api/voice/audio/${'A'.repeat(43)}`;
+const CLIP_PATH = '/api/clips/recorded/TEST-welcome.webm';
 const PIP_KEY = 'west-peek-pitch-lab.pip.v1';
 
 const MEDIA_DIR = path.join(OUT, 'stub-media');
@@ -41,15 +41,6 @@ ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25:duration=1', '-frames
 const LOOP_WEBM = fs.readFileSync(path.join(MEDIA_DIR, 'loop.webm'));
 const LOOP_MP4 = fs.readFileSync(path.join(MEDIA_DIR, 'loop.mp4'));
 const POSTER = fs.readFileSync(path.join(MEDIA_DIR, 'poster.jpg'));
-
-function toneWav() {
-  const rate = 8000; const n = rate * 3; const buf = Buffer.alloc(44 + n * 2);
-  buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22);
-  buf.writeUInt32LE(rate, 24); buf.writeUInt32LE(rate * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
-  for (let i = 0; i < n; i += 1) buf.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 220 * i / rate) * 9000), 44 + i * 2);
-  return buf;
-}
-const WAV = toneWav();
 
 function serveBytes(route, bytes, type) {
   const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || '');
@@ -66,8 +57,8 @@ async function stubProviders(context, loops) {
       if (loops === 'off') return route.fulfill({ status: 404, contentType: 'text/plain', body: 'no loop' });
       return url.pathname.endsWith('.jpg') ? serveBytes(route, POSTER, 'image/jpeg') : url.pathname.endsWith('.mp4') ? serveBytes(route, LOOP_MP4, 'video/mp4') : serveBytes(route, LOOP_WEBM, 'video/webm');
     }
-    if (url.pathname === '/api/call/moment/welcome') return json(200, { route: 'voice-loop', audioUrl: AUDIO_PATH });
-    if (url.pathname === AUDIO_PATH) return serveBytes(route, WAV, 'audio/wav');
+    if (url.pathname === '/api/call/moment/welcome') return json(200, { route: 'recorded', clipUrl: CLIP_PATH, tag: 'welcome' });
+    if (url.pathname === CLIP_PATH) return serveBytes(route, LOOP_WEBM, 'video/webm');
     if (url.hostname === 'challenges.cloudflare.com') return route.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.turnstile={render(){return "w"},getResponse(){return "t"},reset(){}};' });
     if (url.pathname === '/api/session') return json(200, { sessionToken: 'TEST-session', turnstileSiteKey: '' });
     if (url.pathname.startsWith('/api/')) return json(503, { status: 'unstubbed', path: url.pathname });

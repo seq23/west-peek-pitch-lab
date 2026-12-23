@@ -5,6 +5,9 @@ import { guardPaidRequest, consumeLimits, jsonResponse } from '../../../src/serv
 export async function onRequestPost(context) {
   const guard = await guardPaidRequest({ request: context.request, env: context.env, endpoint: 'voice_render' });
   if (!guard.ok) return guard.response;
+  // Her ruling 23 Dec 2026: no voice over a photo and nothing rendered per visitor. Scooter is his recorded
+  // video clips or text. Only the admin Bearer renders a voice (the one-time batch of clips).
+  if (!guard.admin) return jsonResponse({ status: 'visitor_renders_off', voiceReady: false, reason: 'Scooter speaks through his recorded video clips. Voice is not rendered per visitor.' }, 403);
   const body = { moment: guard.script.moment, text: guard.script.text };
   const hit = await lookupCachedVoice({ env: context.env, body });
   if (hit) return jsonResponse(hit.body, hit.httpStatus);

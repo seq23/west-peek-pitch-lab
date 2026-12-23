@@ -1,3 +1,5 @@
+> **Superseded 23 Dec 2026 by her rulings:** sections 1 to 11 below are the Phase 1 plan. Wherever they describe voice rendered per visitor, voice over a photo or a live avatar provider, the section "Talking Scooter: video call or text" at the end wins: pre-recorded clips rendered once and reused, or text, nothing else.
+
 > **Current source-of-truth note:** For MVP v1 founder experience, `docs/MVP_V1_AI_SCOOTER_EXPERIENCE_CONTRACT.md` and `docs/MVP_V1_SCOOTER_SPEAKING_AND_COST_DISCIPLINE.md` control. Older language about optional media means degraded fallback only; it does not make talking Scooter optional at the required MVP moments.
 
 # Avatar + Voice Provider Plan — AI Scooter
@@ -152,41 +154,41 @@ V1 must not require:
 - paid email provider;
 - unlimited paid video generation.
 
-## Cheap talking route (23 Dec 2026)
+## Talking Scooter: video call or text (her rulings, 23 Dec 2026)
 
-Order of the reply a founder sees: (1) a clip Scooter recorded, from the `PL_CLIPS` R2 bucket by tag (`/api/avatar/clip/<tag>`); (2) his cloned Fish voice, cached in R2 by sha256(voiceId|text) so a repeat costs nothing, with ElevenLabs only if Fish fails, played over his still photo with a canvas jaw driven by the live audio amplitude (`src/runtime/talkingScooter.mjs`); (3) the written feedback plus one plain line that his voice is unavailable. Never a stock or default voice. Cost as built: Fish about $0.0045 a reply, ElevenLabs fallback about $0.012, R2 hit or recorded clip $0, paid video off.
+Her words: "voice over the photo is out a real video call experience or text thats it"; "we can prerecord a lot of stuff so it feels likel more video call than chat"; "if its not good we just need to make the clips with heygen or D - ID paid one time and reuse".
 
-### The call window: video only at three moments (her ruling, 23 Dec 2026)
+**Two modes only.**
+1. **Video call**: pre-recorded clips of Scooter (his cloned Fish voice, his face) played in a call window, with a silent listening loop between clips so it feels like a person waiting, not a slideshow.
+2. **Text**: the written feedback and the founder-specific lines. Founder-specific replies are never voiced: they are captions or notes beside the video, and they are shown only for a clip that actually played.
 
-"Realistic video that plays at certain intervals in the journey ... the rest is chatting and delivery via text ... it needs to feel like a real video call even if it's only video for certain parts."
+There is no voice over a still photo, no canvas mouth, no audio element anywhere in the runtime (`tests/domain/talking-scooter-contracts.mjs` section 11 fails on `new Audio(`, `<audio`, `audioUrl`, `voice-loop`, `voice-still`).
 
-- **Frame on all session**: a rounded 16:9 call window (name, live dot, timer, speaking ring) is on every page that has the stage. Between moments he sits on a silent LISTEN loop.
-- **Video plays at three moments only**: welcome (the lobby), verdict (after the story card is written), goodbye (the share step). Each moment resolves, in order, to his own recorded clip for that slot (`/api/call/moment/<welcome|goodbye>`, from the 12 slots asked of Scooter), else the generated TALK loop with the cached Fish line, else he keeps listening. Everything else is chat text. There is no per-reply video.
-- **The loops** (`/api/avatar/loop/listen.{mp4,webm}`, `talk.{mp4,webm}`, `poster.jpg`, R2 `pitch-lab-clips/loops/`) are made once, free, from his approved still by `.github/workflows/avatar-loops.yml` (LivePortrait on GitHub Actions CPU, pinned commit `9b294b3d0536135442ea73cb01e6cb3ca7029dd3`). Each file is kept under 1,500,000 bytes. The TALK loop is a generic head-and-face loop, not lip-synced to the Fish audio; the speaking ring, not the mouth, shows that he is talking. The old canvas jaw warp stays only as the fallback when no loop loaded.
-- **Costs**: loops $0 (CI minutes on a public repo); moments resolve to R2 hits or recorded clips ($0); a new verdict line is one Fish render.
+**Render once, reuse.** Clips are rendered one time in a batch (never per visitor, never on a page view), stored in the R2 bucket `pitch-lab-clips` as `clips/<id>.mp4`, and served by `/api/avatar/clip/<id>`. A visitor's `POST /api/voice/render` is refused (403 `visitor_renders_off`); `POST /api/avatar/render` only looks up clips that exist and answers 503 `avatar_unavailable` when there are none, so the page falls back to text.
+
+**How a verdict plays.** The model that reads the pitch returns `clipPlan`: 2 to 4 ids from the library in `src/server/avatar/clipLibrary.mjs`, in the order they should play. `sanitizeClipPlan` drops made-up, fixed-slot and duplicate ids. The server keeps the ids whose clip is in R2 (a missing clip or a failed R2 read is skipped, the text stays). The call window plays `final-summary`, then the picked clips, with the listening loop between them (`CLIP_GAP_MS = 700`). Three fixed moments are unchanged: welcome (lobby), verdict, goodbye (share step).
+
+**The loops** (`/api/avatar/loop/listen.{mp4,webm}`, `poster.jpg`, R2 `loops/`) are made once, free, from his approved still by `.github/workflows/avatar-loops.yml` (LivePortrait on GitHub Actions CPU, pinned commit `9b294b3d0536135442ea73cb01e6cb3ca7029dd3`). If a loop is missing the window shows his photo and the clips still play.
+
+### Where the clips come from (one-time batch, cap $25)
+
+| Route | What it is | Cost | Status |
+|---|---|---|---|
+| HeyGen v3 `heygen-avatar-6` (photo + Fish audio) | Hosted talking avatar, rendered once per clip | Library of 50 clips, 215.5 s: $20.85 quality, $10.43 turbo. First batch (12 clips, 53.5 s): $5.18 / $2.59 (`POST /v3/pricing/estimate`, 1 credit = $1) | `scripts/render-clips.mjs` written, **not run**: the wallet is $0.00 and no card is entered by an agent. |
+| D-ID | Same idea | Not priced | No key in the vault. |
+| MuseTalk V1.5 on GitHub Actions CPU (internal sample) | Lip-sync over his driving video, $0 | $0 | Sample only (`.github/workflows/musetalk-sample.yml`); see the licence table and `docs/SCOOTER_CLIP_LIBRARY.md`. Not in the manifest or any page. |
+| Option C: live per-founder video (InfiniteTalk on Modal about $0.15 to $0.45 a clip; LatentSync 1.6 about $0.06 a clip with the InsightFace buffalo_l non-commercial trap; Sync lipsync-2 about $0.50 a clip) | Would make a video for each founder | Priced only | **Not built.** Her call. |
 
 #### Licence notes (internal use; written down on purpose)
 
 | Part | Licence | What it means here |
 |---|---|---|
 | LivePortrait code (KwaiVGI) | MIT | Fine for any use. |
-| LivePortrait weights (`KlingTeam/LivePortrait` on Hugging Face) | card says `license: mit` and states no other terms | Fine; the card is silent on the face-detector files below. |
-| InsightFace face-detection models (`buffalo_l`, used by LivePortrait to find the face) | Non-commercial research use only, per the InsightFace project | Pitch Lab is West Peek's own, free, internal practice tool. Her ruling: internal use, so a non-commercial licence is acceptable. **If Pitch Lab is ever sold or put behind a paid plan, remake the loops with a commercial-clean detector (or drop the generated loops and use only his recorded clips) first.** The loops are made once and the models are never shipped to visitors. |
-| Fish Audio `s3-pro-free` (free model) | Free tier with fair-use / prototyping terms; commercial rights not confirmed | Used only for the one proof render on preview. The live default stays `s2-pro` (paid, needs credit on the Fish account). Her call before switching production to the free model. |
-| His voice and still | His own, already consented (her ruling 23 Dec 2026: "he already consented this is for us its internal") | No consent step is built. |
-
-### Talking face: the options compared (23 Dec 2026, her ask: "the most economical way to get a talking avatar of Scooter in his voice ... we already cloned his voice")
-
-Voice is settled: the existing Fish clone of Scooter. No second clone, no other voice engine. Only the face is in question. Sizes and licences below were read from the Hugging Face model cards and GitHub on 23 Dec; nothing was downloaded.
-
-| Option | Lip-synced to his audio? | $ per finished minute | Free to run where | Verdict |
-|---|---|---|---|---|
-| A. MuseTalk V1.5 (TMElyralab, MIT) over his LISTEN loop, once per fixed line | Yes | $0 after the one render (CI minutes on a public repo) | GitHub Actions CPU, speed not measured; weights `musetalkV15/unet.pth` 3,400,074,924 bytes plus VAE, whisper-tiny, dwpose and face-parse files | Best for the fixed lines. Needs a yes before the first download. |
-| B. Fish audio over the generated TALK loop, canvas mouth warp from the live audio level (built, in this PR) | No: the mouth follows loudness, not words | Fish about $0.0045 a reply (`s2-pro`, needs account credit), $0 for a repeat line (R2 cache) | Runs in the visitor's browser | Best for live per-founder replies. |
-| C. D-ID or HeyGen | Yes | Not quoted: their pricing pages are script-rendered and were not read this session | Paid | Price benchmark only; stays off (`AVATAR_PAID_VIDEO_ENABLED=false`). |
-| LatentSync 1.6 (Apache-2.0 code, OpenRAIL++ weights) | Yes | $0 | Needs a GPU; `latentsync_unet.pt` 5,072,222,488 bytes, repo about 9.6 GB | Out: no free GPU in this stack. |
-| SadTalker (weights card says MIT, code licence not stated on GitHub) | Yes, older look | $0 | CPU possible but slow; about 4 GB | Out: older quality, unclear code licence. |
-| Wav2Lip | Yes, mouth only | $0 | CPU | Out: GitHub shows no licence on the repo. |
-| LivePortrait (in use for the loops) | No: it moves a face from a driving video, not from audio | $0 | GitHub Actions CPU | Already used for the LISTEN and TALK loops. |
-
-**Recommendation (one shape, about $0 a month plus Fish):** render each fixed line once (greeting, goodbye, verdict reaction, step prompts) as Fish audio, lip-sync it with MuseTalk over his LISTEN loop on GitHub Actions, keep the short mp4 in R2 (`$0` to serve from then on). Live per-founder replies stay Fish audio over the TALK loop with the canvas mouth. Monthly Fish cost is replies spoken times $0.0045: 300 replies a month about $1.35, 3,000 about $13.50, minus every cached repeat. The fixed lines are a one-time cost of about $0.07 (15 lines). Not yet true: no MuseTalk clip exists, so today the fixed lines are audio over the generic TALK loop (sample: audio over `talk.mp4`, mouth not synced to words).
+| LivePortrait weights (`KlingTeam/LivePortrait`) | card says `license: mit` | Fine; the card is silent on the face-detector files below. |
+| InsightFace `buffalo_l` (used by LivePortrait to find the face) | Non-commercial research use only | Pitch Lab is West Peek's own free internal practice tool (her ruling: internal use). **If it is ever sold or put behind a payment, replace the detector or get a licence first.** |
+| MuseTalk V1.5 code and weights (TMElyralab, card revision b32b9e5e) | card says `license: mit`; "no limitation for both academic and commercial usage" | The weights were trained on HDTF and a private set: "communicate with the HDTF owner about commercialization issues". Internal sample only until her legal yes. |
+| MuseTalk's other models: sd-vae-ft-mse (mit), whisper-tiny (apache-2.0), DWPose `yzd-v` (apache-2.0) | as listed | Must comply with their own licences; all permit this use. |
+| Face-parse `79999_iter.pth` (CelebAMask-HQ) | Non-commercial | **Never fetched.** The sample replaces face-parse with an ellipse mask. |
+| S3FD face detector (WIDER FACE) | Research terms | **Never used** (patched out). |
+| Fish Audio `s3-pro-free` | Free tier, fair-use terms; commercial rights not confirmed | Used for the one-time clip audio only. His voice is his own and already consented (her ruling: "he already consented this is for us its internal"). No consent step is built. |
+| HeyGen / D-ID output | Paid-plan terms | Used once, output reused; no per-visitor use. |

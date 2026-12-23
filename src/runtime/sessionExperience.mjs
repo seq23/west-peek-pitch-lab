@@ -21,7 +21,7 @@ function setupMobileNavigation() {
 const PLAYED_KEY = 'west-peek-pitch-lab.call-played.v1';
 const readPlayed = () => { try { return JSON.parse(sessionStorage.getItem(PLAYED_KEY) || '[]'); } catch { return []; } };
 
-// One moment: the server says whether Scooter's own clip, the cloned-voice line or nothing is ready.
+// One moment: the server says whether his recorded clip or nothing is ready.
 // Nothing ready: he just keeps listening and the written line stays on the page. No paid call is made here.
 async function playMoment(win, kind, { force = false } = {}) {
   if (!win || !kind) return 'none';
@@ -31,7 +31,6 @@ async function playMoment(win, kind, { force = false } = {}) {
     const found = response.ok ? await response.json() : { route: 'none' };
     let result = 'failed';
     if (found.route === 'recorded' && found.clipUrl) result = await win.play({ kind, clipUrl: found.clipUrl });
-    else if (found.route === 'voice-loop' && found.audioUrl) result = await win.play({ kind, audio: found.audioUrl });
     if (result === 'playing') { try { sessionStorage.setItem(PLAYED_KEY, JSON.stringify([...new Set([...readPlayed(), kind])])); } catch { /* private mode */ } }
     return result;
   } catch { return 'failed'; }

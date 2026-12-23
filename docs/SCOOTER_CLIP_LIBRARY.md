@@ -65,3 +65,19 @@ The Fish audio is $0 on `s3-pro-free`. The listening loop (`loops/listen.mp4`) a
 | `one-more-thing` | transition | One more thing before you go. | 3 | 2 |
 | `lets-tighten` | transition | Let us tighten it up. | 2.5 | 2 |
 | `your-turn` | transition | Okay, your turn. | 1.5 | 2 |
+
+## Internal MuseTalk sample: licences (checked 23 Dec 2026)
+
+A $0 lip-sync sample (`.github/workflows/musetalk-sample.yml`) is rendered on GitHub Actions for internal viewing only. Its mp4 is
+on an unlinked, noindex preview path; it is not in `clip-manifest.json` and not on any page. Any public use waits for her legal yes.
+
+| File | Licence | Note |
+| - | - | - |
+| MuseTalk V1.5 code and `unet.pth` (TMElyralab, card revision b32b9e5e) | `mit` | Card: "no limitation for both academic and commercial usage". **HDTF note:** "Model weights available trained on the HDTF and private dataset. Please, communicate with the HDTF owner about commercialization issues." Confirm commercial use before any public use. |
+| sd-vae-ft-mse | mit | |
+| whisper-tiny | apache-2.0 | |
+| DWPose (`yzd-v`) | apache-2.0 | |
+| Face-parse `79999_iter.pth` (CelebAMask-HQ) | non-commercial | Never fetched: the sample uses a plain ellipse mask instead. |
+| S3FD (WIDER FACE) | research terms | Never used: patched out. |
+
+Each weight is pinned by sha256 in `tools/musetalk-sample/weights.json` and kept in the Actions cache, never in the repo.

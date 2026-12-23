@@ -1,15 +1,10 @@
-// Route D: real clips Scooter recorded himself, served from the PL_CLIPS R2 bucket.
-//
-// The model never picks a clip by meaning here. The story-card step already produced six structured
-// Story Strength signals (Strong / Developing / Needs Sharpening per category); this module only maps
-// those labels to a fixed tag list. A clip that is not in the bucket yet is skipped, and the caller
-// falls through to route C (his cloned voice over the still photo).
+// Scooter's pre-recorded clips, served from the PL_CLIPS R2 bucket (clips/<id>.mp4). Her ruling 23 Dec
+// 2026: Scooter is a real video call or plain text, nothing in between. Each clip in clipLibrary.mjs is
+// rendered once, cached here and reused; this module only finds which ones exist. It never renders.
+// A clip that is not in the bucket (not rendered yet, or a failed read) is skipped and the text stays.
+import { CLIPS, CLIP_IDS, MAX_PLAN, isClipId, clipKey, sanitizeClipPlan } from './clipLibrary.mjs';
 
-export const CLIP_TAGS = Object.freeze([
-  'intro',
-  'band_1', 'band_2', 'band_3', 'band_4', 'band_5',
-  'theme_clarity', 'theme_urgency', 'theme_proof', 'theme_edge', 'theme_ask', 'theme_memorable'
-]);
+export { CLIP_IDS as CLIP_TAGS, isClipId as isClipTag, clipKey, sanitizeClipPlan };
 
 const CATEGORY_TO_THEME = Object.freeze({
   'Clarity': 'theme_clarity',
@@ -21,27 +16,29 @@ const CATEGORY_TO_THEME = Object.freeze({
 });
 const POINTS = Object.freeze({ 'Strong': 2, 'Developing': 1, 'Needs Sharpening': 0 });
 
-export const CLIP_KEY_PREFIX = 'clips/';
-export const CLIP_EXTENSION = 'mp4';
-
-export function isClipTag(tag) { return CLIP_TAGS.includes(String(tag)); }
-export function clipKey(tag) { return `${CLIP_KEY_PREFIX}${tag}.${CLIP_EXTENSION}`; }
-
-// Ordered candidates for one reply: the weakest category's coaching theme first, then the score band,
-// then the intro. Unknown labels earn no points and never throw; an empty list gives only the intro.
+// The fallback pick when the model sent no usable plan: the weakest category's "weak" clip, the strongest
+// category's "strong" clip, then the overall band. Unknown labels earn nothing and never throw; no signals
+// gives no clips (the text carries the reply).
 export function clipTagsForSignals(signals) {
-  const list = Array.isArray(signals) ? signals.filter((item) => item && typeof item === 'object') : [];
-  const tags = [];
+  const list = Array.isArray(signals) ? signals.filter((item) => item && typeof item === 'object' && CATEGORY_TO_THEME[item.category]) : [];
+  if (!list.length) return [];
   const weakest = list.find((item) => item.signal === 'Needs Sharpening') || list.find((item) => item.signal === 'Developing');
-  const theme = weakest ? CATEGORY_TO_THEME[weakest.category] : '';
-  if (theme) tags.push(theme);
-  if (list.length) {
-    const score = list.reduce((sum, item) => sum + (POINTS[item.signal] ?? 0), 0);
-    const maxScore = list.length * 2;
-    tags.push(`band_${Math.min(5, 1 + Math.floor((score * 5) / (maxScore + 1)))}`);
-  }
-  tags.push('intro');
-  return tags;
+  const strongest = list.find((item) => item.signal === 'Strong');
+  const score = list.reduce((sum, item) => sum + (POINTS[item.signal] ?? 0), 0);
+  const ratio = score / (list.length * 2);
+  const ids = [];
+  if (weakest) ids.push(`${CATEGORY_TO_THEME[weakest.category]}-weak`);
+  if (strongest) ids.push(`${CATEGORY_TO_THEME[strongest.category]}-strong`);
+  ids.push(ratio >= 0.7 ? 'band_high' : ratio >= 0.4 ? 'band_mid' : 'band_low');
+  return sanitizeClipPlan(ids);
+}
+
+// What the verdict plays: his "here is where this stands" opener, then the ids the model picked, or the
+// signal-based fallback when the model picked nothing usable.
+export function verdictClipPlan(modelPlan, signals) {
+  const picked = sanitizeClipPlan(modelPlan);
+  const rest = picked.length ? picked : clipTagsForSignals(signals);
+  return ['final-summary', ...rest].slice(0, MAX_PLAN + 1);
 }
 
 function hasBucket(env) {
@@ -50,16 +47,23 @@ function hasBucket(env) {
 }
 export function recordedClipsBound(env) { return hasBucket(env); }
 
-// Returns { tag, url } for the first candidate tag whose clip exists, else null. A failed R2 read is
-// "no clip" (fall through to route C), never an error shown to the founder.
-export async function findRecordedClip(env, tags) {
-  if (!hasBucket(env)) return null;
-  for (const tag of Array.isArray(tags) ? tags : []) {
-    if (!isClipTag(tag)) continue;
+// Every id in the plan that exists in the bucket, in the plan's order, as { id, tag, url, line }.
+// A missing clip or a failed R2 read is skipped (never an error, never a render).
+export async function findRecordedClips(env, ids) {
+  if (!hasBucket(env)) return [];
+  const found = [];
+  for (const id of Array.isArray(ids) ? ids : []) {
+    if (!isClipId(id) || found.some((item) => item.id === id)) continue;
     try {
-      const head = await env.PL_CLIPS.head(clipKey(tag));
-      if (head) return { tag, url: `/api/avatar/clip/${tag}` };
-    } catch { /* unknown: try the next tag, then route C */ }
+      const head = await env.PL_CLIPS.head(clipKey(id));
+      if (head) found.push({ id, tag: id, url: `/api/avatar/clip/${id}`, line: CLIPS.find((clip) => clip.id === id)?.line || '' });
+    } catch { /* unknown: skip this clip, the text stays */ }
   }
-  return null;
+  return found;
+}
+
+// The first clip of the list that exists, else null.
+export async function findRecordedClip(env, ids) {
+  const [first] = await findRecordedClips(env, ids);
+  return first ? { tag: first.id, url: first.url } : null;
 }

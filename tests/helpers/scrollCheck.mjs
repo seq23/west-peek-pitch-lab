@@ -21,7 +21,7 @@ export async function installShiftObserver(page) {
     window.__shifts = [];
     try {
       new PerformanceObserver((list) => {
-        for (const e of list.getEntries()) if (!e.hadRecentInput) window.__shifts.push({ value: e.value, t: Math.round(e.startTime), dbg: (e.sources || []).slice(0, 3).map((x) => JSON.stringify([x.previousRect && Math.round(x.previousRect.y), x.currentRect && Math.round(x.currentRect.y), x.currentRect && Math.round(x.currentRect.height)])).join(';') + ' stage=' + (document.querySelector('[data-scooter-stage]')?.className || 'none'), nodes: (e.sources || []).map((x) => x.node ? `${x.node.nodeName.toLowerCase()}.${String(x.node.className || '').split(' ')[0]}` : '?').slice(0, 3) });
+        for (const e of list.getEntries()) if (!e.hadRecentInput) window.__shifts.push({ value: e.value, t: Math.round(e.startTime), nodes: (e.sources || []).map((x) => x.node ? `${x.node.nodeName.toLowerCase()}.${String(x.node.className || '').split(' ')[0]}` : '?').slice(0, 3) });
       }).observe({ type: 'layout-shift', buffered: true });
     } catch { window.__shifts = null; }
   });
@@ -132,7 +132,7 @@ export async function scrollCheck(page, { name, outDir, shot = true }) {
   const shifts = await page.evaluate(() => window.__shifts);
   if (shifts === null) warns.push(`${name}: layout-shift observer unsupported in this browser`);
   const cls = (shifts || []).reduce((s, e) => s + e.value, 0);
-  if (cls > THRESHOLDS.clsFail) fails.push(`${SCROLL_JUMP} ${name}: layout shift ${cls.toFixed(3)} > ${THRESHOLDS.clsFail} (${[...new Set((shifts || []).flatMap((e) => e.nodes || []))].join(', ') || 'no source'}) DBG ${JSON.stringify((shifts || []).map((e) => [e.value.toFixed(3), e.t, e.dbg]))}`); // DEBUG-TEMP
+  if (cls > THRESHOLDS.clsFail) fails.push(`${SCROLL_JUMP} ${name}: layout shift ${cls.toFixed(3)} > ${THRESHOLDS.clsFail} (${[...new Set((shifts || []).flatMap((e) => e.nodes || []))].join(', ') || 'no source'})`);
   else if (cls > THRESHOLDS.clsWarn) warns.push(`${name}: layout shift ${cls.toFixed(3)} (warn >${THRESHOLDS.clsWarn})`);
   return { name, cls: Number(cls.toFixed(4)), steps: steps.length, pageHeight: first.height, fails, warns, flags, footer };
 }

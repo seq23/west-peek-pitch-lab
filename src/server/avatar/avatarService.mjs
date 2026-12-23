@@ -1,7 +1,6 @@
 import { SCOOTER_MEDIA_IDENTITY, isPlaceholderMediaId } from '../media/scooterMediaIdentity.mjs';
 import { SCOOTER_MVP_V1_MEDIA_CONTRACT } from '../../runtime/scooterMediaContract.mjs';
-import { getVoiceStatus } from '../voice/voiceService.mjs';
-import { findRecordedClip, recordedClipsBound } from './recordedClips.mjs';
+import { findRecordedClips, recordedClipsBound } from './recordedClips.mjs';
 
 const PLACEHOLDER_RE = /^(REPLACE_WITH_|DISABLED|__SET|placeholder|TO_BE_SET)/i;
 const ALLOWED_MOMENTS = new Set(['welcome','story_transition','midpoint_checkin','final_summary','share_cta']);
@@ -15,9 +14,10 @@ async function parseProviderResponse(response) {
   const rawText = await response.text();
   try { return rawText ? JSON.parse(rawText) : {}; } catch { return { rawText: rawText.slice(0, 500) }; }
 }
-// Free routes first: a recorded clip of Scooter (route D), then his cloned voice over the still photo
-// (route C). Paid video (D-ID, HeyGen, MakeUGC) is last and only exists when AVATAR_PAID_VIDEO_ENABLED is on.
-export const FREE_ROUTES = ['recorded', 'voice-still'];
+// Her ruling 23 Dec 2026: Scooter is a real video call or plain text. The free route is his recorded clips
+// (rendered once, cached in R2). There is no voice over his photo. Paid video (D-ID, HeyGen) only exists
+// when AVATAR_PAID_VIDEO_ENABLED is on (off by default) and a visitor cannot supply the audio it needs.
+export const FREE_ROUTES = ['recorded'];
 function paidVideoOn(env = {}) { return boolEnv(env, 'AVATAR_PAID_VIDEO_ENABLED', false); }
 function providerList(env = {}, identity = SCOOTER_MEDIA_IDENTITY) {
   const primary = getEnv(env, 'AVATAR_PROVIDER', identity.avatarProvider || 'did').toLowerCase();
@@ -69,7 +69,6 @@ export function getAvatarStatus(env = {}, identity = SCOOTER_MEDIA_IDENTITY) {
   const paidOn = paidVideoOn(env) && enabled;
   const providerConfigured = {
     recorded: recordedClipsBound(env),
-    'voice-still': getVoiceStatus(env).configured,
     did: paidOn && didConfigured(env),
     heygen: paidOn && heygenConfigured(env, identity),
     makeugc: paidOn && makeugcConfigured(env, identity)
@@ -85,7 +84,7 @@ export function getAvatarStatus(env = {}, identity = SCOOTER_MEDIA_IDENTITY) {
     configuredProvider,
     providerOrder: providers,
     fallbackProvider: providers.find((item) => item !== provider && !FREE_ROUTES.includes(item)) || 'heygen',
-    mode: getEnv(env, 'AVATAR_MODE', 'recorded_clip_then_cloned_voice_over_still'),
+    mode: getEnv(env, 'AVATAR_MODE', 'recorded_clips_or_text'),
     providerProofRequired: !configured,
     voiceMode: getEnv(env, 'AVATAR_VOICE_MODE', 'provider_text_voice'),
     mediaIdentitySource: 'canonical_scooter_media_identity',
@@ -99,7 +98,7 @@ export function getAvatarStatus(env = {}, identity = SCOOTER_MEDIA_IDENTITY) {
       monthlyMaxRenders: Number(getEnv(env, 'AVATAR_MONTHLY_MAX_RENDERS', '50')) || 50,
       persistentQuotaStore: false
     },
-    disclosure: 'Scooter speaks with a recorded clip of him or an AI voice cloned from his approved sample over his photo. Paid video (D-ID, HeyGen) is off unless AVATAR_PAID_VIDEO_ENABLED is on. If nothing is available the app shows the written feedback and says voice is unavailable.'
+    disclosure: 'The video of Scooter is an AI video made from his photo and approved voice sample, recorded once and replayed. Nothing is made per visitor. If a clip is not available the page shows the written feedback only.'
   };
 }
 
@@ -191,19 +190,15 @@ export async function renderScooterAvatar({ env = {}, body = {}, fetchImpl = fet
   const validation = validateAvatarRequest(body, env);
   if (!validation.ok) return { ok: false, httpStatus: 400, body: { status: 'invalid_avatar_request', avatarReady: false, errors: validation.errors } };
   const status = getAvatarStatus(env, identity);
-  if (!status.configured) return unavailable('No Scooter recorded clip, cloned voice or paid avatar provider is available. No fake avatar video was generated.', { provider: status.provider, providerReadiness: status.providerReadiness, staticFallback: true, degradedMode: true });
+  if (!status.configured) return unavailable('No Scooter recorded clip or paid avatar provider is available. No fake avatar video was generated.', { provider: status.provider, providerReadiness: status.providerReadiness, staticFallback: true, degradedMode: true });
   const errors = [];
   let askedLimits = false;
   for (const provider of status.providerOrder) {
     if (!status.providerReadiness[provider]) continue;
     if (provider === 'recorded') {
-      const tags = Array.isArray(body.clipTags) ? body.clipTags : [];
-      const clip = tags.length ? await findRecordedClip(env, tags) : null;
-      if (clip) return { ok: true, httpStatus: 200, body: { status: 'avatar_clip_ready', avatarReady: true, route: 'recorded', provider: 'recorded', moment: validation.value.moment, clipTag: clip.tag, clipUrl: clip.url, disclosure: status.disclosure } };
+      const clips = await findRecordedClips(env, Array.isArray(body.clipTags) ? body.clipTags : []);
+      if (clips.length) return { ok: true, httpStatus: 200, body: { status: 'avatar_clip_ready', avatarReady: true, route: 'recorded', provider: 'recorded', moment: validation.value.moment, clips, clipTag: clips[0].tag, clipUrl: clips[0].url, disclosure: status.disclosure } };
       continue;
-    }
-    if (provider === 'voice-still') {
-      return { ok: true, httpStatus: 200, body: { status: 'avatar_use_voice', avatarReady: false, route: 'voice-still', provider: 'voice-still', moment: validation.value.moment, disclosure: status.disclosure } };
     }
     if (status.requestLevelCostGuard.renderFinalSummaryOnly && validation.value.moment !== 'final_summary') {
       return { ok: false, httpStatus: 429, body: { status: 'avatar_blocked_by_cost_guard', avatarReady: false, reason: 'Dynamic avatar render is restricted to final_summary by cost guard.', staticFallback: true } };
@@ -223,5 +218,5 @@ export async function renderScooterAvatar({ env = {}, body = {}, fetchImpl = fet
       errors.push({ provider, error: error instanceof Error ? error.message : 'provider_error' });
     }
   }
-  return unavailable('No Scooter clip or voice is available right now. The written feedback stays visible.', { provider: status.provider, providerErrors: errors, staticFallback: true });
+  return unavailable('No Scooter clip is available right now. The written feedback stays visible.', { provider: status.provider, providerErrors: errors, staticFallback: true });
 }

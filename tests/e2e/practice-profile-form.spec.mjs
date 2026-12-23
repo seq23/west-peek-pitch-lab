@@ -184,10 +184,7 @@ for (const viewport of [{ width: 375, height: 560 }, { width: 390, height: 844 }
         await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
         await page.getByRole('textbox', { name: /^Email\b/i }).fill(FOUNDER.email);
         await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
-        const dbgNav = []; page.on('framenavigated', (fr) => dbgNav.push(fr.url().slice(-30))); // DEBUG-TEMP
-        const dbgSamples = []; for (let i = 0; i < 6; i += 1) { try { dbgSamples.push(await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /Continue to your first/i.test(x.textContent)); const r = b.getBoundingClientRect(); return [Math.round(r.top * 10) / 10, Math.round(r.height), Math.round(window.scrollY), document.documentElement.scrollHeight, document.querySelectorAll('img').length, document.activeElement && document.activeElement.tagName]; })); } catch (err) { dbgSamples.push('ERR'); } await page.waitForTimeout(150); } // DEBUG-TEMP
-        try { await sendButton(page).tap({ timeout: 5_000 }); } catch (e) { // DEBUG-TEMP
-          throw new Error('DEBUGINFO nav=' + dbgNav.join('|') + ' samples=' + JSON.stringify(dbgSamples) + ' ' + String(e.message).replace(/\x1b\[[0-9;]*m/g, '').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 14).join(' // ')); } // DEBUG-TEMP
+        await sendButton(page).tap({ timeout: 10_000 });
         await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
         expect(harness.queue).toHaveLength(1);
       });

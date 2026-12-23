@@ -1,7 +1,7 @@
 {
   "version": "phase9f-runtime-generated-media-cache-contract-v1",
-  "providerPolicy": "Fish Audio is the primary Scooter voice clone source; D-ID is the primary talking-avatar renderer; HeyGen is secondary avatar fallback; ElevenLabs is fallback-only voice. Uploaded Scooter audio is a voice sample/clone source, not a finished clip.",
-  "coreProductRule": "Talking AI Scooter appears at required MVP moments through runtime generation and cache policy. Reusable generic moments are cached by stable asset key; dynamic founder-specific moments are generated per session/content hash. Text/static mode is degraded fallback, not the intended product concept.",
+  "providerPolicy": "Scooter appears as pre-recorded video clips (his cloned Fish voice, his face) or as text; nothing else. Clips are rendered once in a batch (HeyGen or D-ID, one-time cap $25), stored in the R2 bucket as clips/<id>.mp4 and reused; never rendered per visitor. No voice over a photo and no live avatar provider.",
+  "coreProductRule": "Talking AI Scooter is a video call: recorded clips play at the welcome, the verdict and the goodbye, with a silent listening loop between clips. The model reading the pitch picks which clips play after the verdict, in order. Founder-specific replies are text captions beside the video. A missing clip is skipped and the text stays; if no clip plays the page is text only.",
   "sourcePhoto": "/assets/avatar/scooter-avatar-source.png",
   "drivingVideoReservedPath": "/assets/avatar/scooter-driving-video-source.mp4",
   "clips": [

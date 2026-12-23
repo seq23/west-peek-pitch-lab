@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 import { fakeBucket } from '../helpers/fakeR2.mjs';
 import { renderScooterVoice, lookupCachedVoice, getVoiceStatus } from '../../src/server/voice/voiceService.mjs';
 import { getAvatarStatus, renderScooterAvatar } from '../../src/server/avatar/avatarService.mjs';
-import { clipTagsForSignals, findRecordedClip, recordedClipsBound, isClipTag, clipKey } from '../../src/server/avatar/recordedClips.mjs';
+import { clipTagsForSignals, findRecordedClips, recordedClipsBound, isClipTag, clipKey, sanitizeClipPlan, verdictClipPlan } from '../../src/server/avatar/recordedClips.mjs';
+import { CLIP_IDS, MAX_PLAN, pickerCatalog } from '../../src/server/avatar/clipLibrary.mjs';
 import { isVoiceAudioKey, voiceAudioHash, voiceAudioObjectKey } from '../../src/server/voice/voiceCache.mjs';
 import { serveR2Object } from '../../src/server/media/r2Serve.mjs';
-import { rmsFromTimeDomain, nextMouthOpening, jawDropPixels, FACE } from '../../src/runtime/talkingScooter.mjs';
+import { rmsFromTimeDomain, nextRingLevel } from '../../src/runtime/audioLevel.mjs';
 import { consumeLimits, resetMemoryStore, PAID_ENDPOINTS } from '../../src/server/security/paidEndpointGuard.mjs';
 import * as audioRoute from '../../functions/api/voice/audio/[key].js';
 import * as clipRoute from '../../functions/api/avatar/clip/[tag].js';
@@ -100,39 +101,48 @@ function providers({ fish = 'ok', eleven = 'ok' } = {}) {
   assert.equal(noBucket.body.cacheStored, false); assert.ok(noBucket.body.audioBase64);
 }
 
-// 6. Route order: recorded -> voice-still. D-ID / HeyGen / MakeUGC are off by default, even when their keys exist.
+// 6. Route order: recorded clips only. D-ID / HeyGen / MakeUGC are off by default, even when their keys exist.
+// There is no voice-over-photo route: with no clip the answer is "unavailable" and the text stays.
 {
   const paidKeys = { AVATAR_PROVIDER: 'did', AVATAR_DYNAMIC_GENERATION_ENABLED: 'true', DID_API_KEY: 'did-key', DID_SOURCE_URL: 'https://example.com/scooter.png', HEYGEN_API_KEY: 'hey-key', HEYGEN_AVATAR_ID: 'hey-avatar' };
   const bucket = fakeBucket();
   const env = { ...FISH, ...paidKeys, PL_CLIPS: bucket };
   const status = getAvatarStatus(env);
-  assert.deepEqual(status.providerOrder, ['recorded', 'voice-still'], 'paid providers are not even listed while AVATAR_PAID_VIDEO_ENABLED is off');
+  assert.deepEqual(status.providerOrder, ['recorded'], 'paid providers are not even listed while AVATAR_PAID_VIDEO_ENABLED is off');
   assert.equal(status.paidVideoEnabled, false);
+  assert.equal(status.mode, 'recorded_clips_or_text');
   assert.equal(status.requestLevelCostGuard.dailyMaxRenders, 3, 'avatar daily cap default is 3');
   let refused = 0;
   const p = providers();
-  // No clip in the bucket -> voice-still.
-  const noClip = await renderScooterAvatar({ env, body: { moment: 'final_summary', text: BODY.text, clipTags: ['theme_urgency', 'band_3', 'intro'] }, fetchImpl: p.fetchImpl, onBeforePaidCall: () => { refused += 1; return null; } });
-  assert.equal(noClip.httpStatus, 200); assert.equal(noClip.body.route, 'voice-still'); assert.equal(noClip.body.status, 'avatar_use_voice');
-  // A clip exists for band_3 (not the first tag): the first tag that is in R2 wins.
-  bucket.objects.set(clipKey('band_3'), { bytes: new Uint8Array([1]) });
-  const withClip = await renderScooterAvatar({ env, body: { moment: 'final_summary', text: BODY.text, clipTags: ['theme_urgency', 'band_3', 'intro'] }, fetchImpl: p.fetchImpl, onBeforePaidCall: () => { refused += 1; return null; } });
-  assert.equal(withClip.body.route, 'recorded'); assert.equal(withClip.body.clipTag, 'band_3'); assert.equal(withClip.body.clipUrl, '/api/avatar/clip/band_3');
-  assert.equal(refused, 0, 'the free routes never ask for a paid-call slot');
+  const ask = (e, clipTags) => renderScooterAvatar({ env: e, body: { moment: 'final_summary', text: BODY.text, clipTags }, fetchImpl: p.fetchImpl, onBeforePaidCall: () => { refused += 1; return null; } });
+  // No clip in the bucket (and Fish is configured): unavailable, never a voice over the photo.
+  const noClip = await ask(env, ['final-summary', 'theme_urgency-weak', 'band_low']);
+  assert.equal(noClip.httpStatus, 503); assert.equal(noClip.body.avatarReady, false); assert.notEqual(noClip.body.route, 'voice-still');
+  // Two of the three clips exist: both play, in the plan's order, the missing one is skipped.
+  bucket.objects.set(clipKey('band_low'), { bytes: new Uint8Array([1]) });
+  bucket.objects.set(clipKey('final-summary'), { bytes: new Uint8Array([1]) });
+  const some = await ask(env, ['final-summary', 'theme_urgency-weak', 'band_low', 'not-a-clip', '../x', 'final-summary']);
+  assert.equal(some.body.route, 'recorded');
+  assert.deepEqual(some.body.clips.map((clip) => clip.id), ['final-summary', 'band_low']);
+  assert.equal(some.body.clips[1].url, '/api/avatar/clip/band_low'); assert.ok(some.body.clips[1].line.length > 5, 'each clip carries its caption line');
+  assert.equal(some.body.clipUrl, '/api/avatar/clip/final-summary');
+  assert.equal(refused, 0, 'the free route never asks for a paid-call slot');
   assert.deepEqual(p.calls.other, [], 'no paid video provider was called');
-  // R2 outage reading a clip falls through to the voice route.
-  const down = await renderScooterAvatar({ env: { ...env, PL_CLIPS: fakeBucket({ failHead: true }) }, body: { moment: 'final_summary', text: BODY.text, clipTags: ['intro'] }, fetchImpl: p.fetchImpl });
-  assert.equal(down.body.route, 'voice-still');
-  // Nothing free is available (no bucket, no voice) and paid is off: unavailable, never a fake clip.
+  assert.equal(p.calls.fish + p.calls.eleven, 0, 'a visitor reply never calls a voice provider either');
+  // R2 outage reading a clip: unavailable (text stays), never a fake clip.
+  const down = await ask({ ...env, PL_CLIPS: fakeBucket({ failHead: true }) }, ['final-summary']);
+  assert.equal(down.body.avatarReady, false); assert.equal(down.httpStatus, 503);
+  // No bucket and paid off: unavailable.
   const nothing = await renderScooterAvatar({ env: { ...paidKeys }, body: { moment: 'final_summary', text: BODY.text }, fetchImpl: p.fetchImpl });
   assert.equal(nothing.ok, false); assert.equal(nothing.httpStatus, 503); assert.equal(nothing.body.avatarReady, false);
   assert.deepEqual(p.calls.other, []);
 }
 
+
 // 7. Paid video only with the flag; then it needs Scooter's audioUrl (never a stock voice) and asks for the limit first.
 {
   const paid = { AVATAR_PROVIDER: 'did', AVATAR_DYNAMIC_GENERATION_ENABLED: 'true', AVATAR_PAID_VIDEO_ENABLED: 'true', DID_API_KEY: 'did-key', DID_SOURCE_URL: 'https://example.com/scooter.png' };
-  assert.deepEqual(getAvatarStatus(paid).providerOrder.slice(0, 3), ['recorded', 'voice-still', 'did']);
+  assert.deepEqual(getAvatarStatus(paid).providerOrder.slice(0, 2), ['recorded', 'did']);
   let didBodies = []; let asked = 0;
   const fetchImpl = async (url, init) => { assert.match(String(url), /api\.d-id\.com/); didBodies.push(JSON.parse(init.body)); return Response.json({ id: 'talk-1' }, { status: 201 }); };
   const noAudio = await renderScooterAvatar({ env: paid, body: { moment: 'final_summary', text: 'Say this in a stock voice.' }, fetchImpl, onBeforePaidCall: () => { asked += 1; return null; } });
@@ -163,22 +173,37 @@ function providers({ fish = 'ok', eleven = 'ok' } = {}) {
   resetMemoryStore();
 }
 
-// 8. Clip tags from the story strength signals: boundaries (empty, unknown, all strong, all weak).
+// 8. The clip picker. The model picks library ids in order; made-up ids are dropped; no signals gives nothing.
 {
-  assert.deepEqual(clipTagsForSignals([]), ['intro']);
-  assert.deepEqual(clipTagsForSignals(undefined), ['intro']);
-  assert.deepEqual(clipTagsForSignals([{ category: 'Mystery', signal: 'Blah' }]), ['band_1', 'intro'], 'unknown labels never throw and earn nothing');
+  assert.deepEqual(clipTagsForSignals([]), []);
+  assert.deepEqual(clipTagsForSignals(undefined), []);
+  assert.deepEqual(clipTagsForSignals([{ category: 'Mystery', signal: 'Blah' }]), [], 'unknown labels never throw and earn nothing');
   const cats = ['Clarity', 'Problem Urgency', 'Proof / Traction', 'Founder Edge', 'Ask / Next Relationship', 'Memorability'];
   const all = (signal) => cats.map((category) => ({ category, signal }));
-  assert.deepEqual(clipTagsForSignals(all('Strong')), ['band_5', 'intro']);
-  assert.deepEqual(clipTagsForSignals(all('Needs Sharpening')), ['theme_clarity', 'band_1', 'intro']);
+  assert.deepEqual(clipTagsForSignals(all('Strong')), ['theme_clarity-strong', 'band_high']);
+  assert.deepEqual(clipTagsForSignals(all('Needs Sharpening')), ['theme_clarity-weak', 'band_low']);
   const mixed = all('Strong'); mixed[1] = { category: 'Problem Urgency', signal: 'Needs Sharpening' };
-  assert.equal(clipTagsForSignals(mixed)[0], 'theme_urgency', 'the weakest category picks the coaching theme clip');
+  assert.equal(clipTagsForSignals(mixed)[0], 'theme_urgency-weak', 'the weakest category picks the coaching clip');
   for (const tag of clipTagsForSignals(mixed)) assert.ok(isClipTag(tag));
   assert.equal(isClipTag('../../etc/passwd'), false);
+  assert.equal(isClipTag('final-summary'), true, 'the verdict opener is a real library clip');
+  // sanitize: made-up ids, non-strings, repeats, fixed-moment ids and anything past MAX_PLAN are dropped
+  assert.deepEqual(sanitizeClipPlan(['nod', 'nod', 'made-up', 42, null, '../x', 'welcome', 'laugh', 'say-more', 'hmm', 'got-it']), ['nod', 'laugh', 'say-more', 'hmm']);
+  assert.equal(sanitizeClipPlan(['a'.repeat(5000)]).length, 0);
+  assert.deepEqual(sanitizeClipPlan('nod'), []); assert.deepEqual(sanitizeClipPlan(undefined), []);
+  assert.ok(sanitizeClipPlan(CLIP_IDS).length <= MAX_PLAN);
+  // verdict plan: his opener first, then the model's picks; unusable picks fall back to the signals; nothing at all is just the opener
+  assert.deepEqual(verdictClipPlan(['nod', 'laugh'], []), ['final-summary', 'nod', 'laugh']);
+  assert.deepEqual(verdictClipPlan(['made-up'], all('Strong')), ['final-summary', 'theme_clarity-strong', 'band_high']);
+  assert.deepEqual(verdictClipPlan(undefined, undefined), ['final-summary']);
+  assert.ok(verdictClipPlan(CLIP_IDS, []).length <= MAX_PLAN + 1);
+  // the model reads the catalog, and the catalog never offers the fixed moments
+  const catalog = pickerCatalog();
+  assert.match(catalog, /^nod \(/m); assert.ok(!/^welcome \(/m.test(catalog));
   assert.equal(recordedClipsBound({}), false); assert.equal(recordedClipsBound({ PL_CLIPS: fakeBucket() }), true);
-  assert.equal(await findRecordedClip({ PL_CLIPS: fakeBucket() }, ['../x', 'nope']), null, 'unknown tags are never looked up');
+  assert.deepEqual(await findRecordedClips({ PL_CLIPS: fakeBucket() }, ['../x', 'nope']), [], 'unknown ids are never looked up');
 }
+
 
 // 9. Audio and clip routes: only real keys, Range (iOS), 404, 416, 503.
 {
@@ -200,61 +225,74 @@ function providers({ fish = 'ok', eleven = 'ok' } = {}) {
   assert.equal((await audioRoute.onRequestGet({ ...ctx(hash), env: {} })).status, 404, 'no bucket bound is 404');
   // The audio route can only read voice/, not clips: a clip key is not a valid voice key.
   assert.equal((await clipRoute.onRequestGet({ params: { tag: 'nope' }, env: { PL_CLIPS: bucket }, request: new Request('https://x.test/api/avatar/clip/nope') })).status, 404, 'unknown clip tag is 404');
-  await bucket.put(clipKey('intro'), new Uint8Array([1, 2, 3]));
-  const clip = await clipRoute.onRequestGet({ params: { tag: 'intro' }, env: { PL_CLIPS: bucket }, request: new Request('https://x.test/api/avatar/clip/intro') });
+  await bucket.put(clipKey('welcome'), new Uint8Array([1, 2, 3]));
+  const clip = await clipRoute.onRequestGet({ params: { tag: 'welcome' }, env: { PL_CLIPS: bucket }, request: new Request('https://x.test/api/avatar/clip/welcome') });
   assert.equal(clip.status, 200); assert.equal(clip.headers.get('content-type'), 'video/mp4');
   assert.equal((await serveR2Object(null, 'k', new Request('https://x.test/'))).status, 404);
 }
 
-// 10. The mouth maths: silence is shut, speech opens, release is slow, the jaw never leaves the photo.
+// 10. The speaking ring: loudness only. It lights a ring around the call window and never moves a mouth.
 {
   assert.equal(rmsFromTimeDomain(new Uint8Array(0)), 0);
   assert.equal(rmsFromTimeDomain(new Uint8Array(64).fill(128)), 0, 'silence has no loudness');
   const loud = new Uint8Array(64).map((_, i) => (i % 2 ? 255 : 1));
   assert.ok(rmsFromTimeDomain(loud) > 0.9);
-  assert.equal(nextMouthOpening(0.01, 0), 0, 'room noise keeps the mouth shut');
-  assert.equal(nextMouthOpening(1, 0), 1, 'loud speech opens it fully');
-  assert.ok(nextMouthOpening(0, 1) > 0.7 && nextMouthOpening(0, 1) < 1, 'it closes slowly, not in one frame');
-  assert.equal(jawDropPixels(0, 400), 0);
-  assert.equal(jawDropPixels(5, 400), jawDropPixels(1, 400), 'opening is clamped');
-  assert.ok(jawDropPixels(1, 400) <= FACE.maxDrop * 400 + 0.1);
-  assert.ok(FACE.jawTop < FACE.chin && FACE.chin < 1);
+  assert.equal(nextRingLevel(0.01, 0), 0, 'room noise keeps the ring dark');
+  assert.equal(nextRingLevel(1, 0), 1, 'loud speech lights it fully');
+  assert.ok(nextRingLevel(0, 1) > 0.7 && nextRingLevel(0, 1) < 1, 'it fades slowly, not in one frame');
 }
 
-// The call window: loops and the three video moments. Read-only for visitors: no provider is ever called.
+// 11. No path plays audio over the still photo (her ruling 23 Dec 2026: "voice over the photo is out").
+// The pieces: no browser code builds an audio player, no moment or reply ever carries an audioUrl, and with
+// Fish configured and a voice already cached a visitor still gets no voice route.
+{
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const runtimeDir = new URL('../../src/runtime/', import.meta.url);
+  for (const name of readdirSync(runtimeDir).filter((file) => file.endsWith('.mjs'))) {
+    const source = readFileSync(new URL(name, runtimeDir), 'utf8');
+    assert.ok(!/new Audio\(|<audio|\.audioUrl|voice-loop|voice-still|jawDrop|nextMouthOpening/.test(source), `${name} must not play audio over the photo`);
+  }
+  const bucket = fakeBucket(); const p = providers();
+  const env = { ...FISH, ...ELEVEN, PL_CLIPS: bucket };
+  await renderScooterVoice({ env, body: { moment: 'welcome', text: 'Welcome. I am AI Scooter.' }, fetchImpl: p.fetchImpl });
+  assert.equal(bucket.objects.size, 1, 'a voice file is cached in R2');
+  const calls = p.calls.fish + p.calls.eleven;
+  for (const name of ['welcome', 'goodbye']) assert.deepEqual(await resolveCallMoment(env, name), { route: 'none' }, `${name} with only a cached voice is none, never audio`);
+  const reply = await renderScooterAvatar({ env, body: { moment: 'final_summary', text: 'Your pitch is clear.', clipTags: ['final-summary'] }, fetchImpl: p.fetchImpl });
+  assert.equal(reply.body.avatarReady, false); assert.equal(reply.body.audioUrl, undefined); assert.notEqual(reply.body.route, 'voice-still');
+  assert.equal(p.calls.fish + p.calls.eleven, calls, 'reading a moment or a reply never calls a voice provider');
+}
+
+// 12. The call window's two video moments. Read-only for visitors: no provider is ever called.
 {
   const bucket = fakeBucket(); const env = { ...FISH, ...ELEVEN, PL_CLIPS: bucket };
   const get = (route, name, headers = {}) => route.onRequestGet({ params: { name }, env, request: new Request(`https://x.test/${name}`, { headers }) });
   // loops: fixed names only, right content type, a missing file is 404, a broken bucket is 503 (never a fake video)
   assert.deepEqual(Object.keys(LOOP_FILES).sort(), ['listen.mp4', 'listen.webm', 'poster.jpg', 'talk.mp4', 'talk.webm']);
-  assert.equal((await get(loopRoute, '../clips/intro.mp4')).status, 404, 'a name outside the list is refused');
+  assert.equal((await get(loopRoute, '../clips/welcome.mp4')).status, 404, 'a name outside the list is refused');
   assert.equal((await get(loopRoute, 'talk.webm')).status, 404, 'no object yet is a 404');
   bucket.objects.set(loopKey('talk.webm'), { bytes: new Uint8Array([1, 2, 3]) });
   const served = await get(loopRoute, 'talk.webm');
   assert.equal(served.status, 200); assert.equal(served.headers.get('content-type'), 'video/webm');
   const brokenLoop = await loopRoute.onRequestGet({ params: { name: 'talk.webm' }, env: { PL_CLIPS: fakeBucket({ failGet: new Error('r2 down') }) }, request: new Request('https://x.test/a') });
   assert.equal(brokenLoop.status, 503);
-  // moments: nothing in R2 -> none; the unknown name -> 404 none
+  // moments: nothing in R2 -> none (he keeps listening); the unknown name -> 404
   assert.deepEqual(await resolveCallMoment(env, 'welcome'), { route: 'none' });
   assert.equal((await get(momentRoute, 'verdict')).status, 404);
-  // staff seeded the fixed welcome line once: a visitor now gets the cached audio and costs nothing
-  const p = providers();
-  await renderScooterVoice({ env, body: { moment: CALL_MOMENTS.welcome.voiceMoment, text: CALL_MOMENTS.welcome.text }, fetchImpl: p.fetchImpl });
-  assert.equal(p.calls.fish, 1);
-  const calls = p.calls.fish + p.calls.eleven;
-  const welcome = await (await get(momentRoute, 'welcome')).json();
-  assert.equal(welcome.route, 'voice-loop'); assert.match(welcome.audioUrl, /^\/api\/voice\/audio\/[\w-]{43}$/);
-  assert.equal(p.calls.fish + p.calls.eleven, calls, 'reading a moment never calls a provider');
-  assert.deepEqual(await resolveCallMoment(env, 'goodbye'), { route: 'none' }, 'the goodbye line was not seeded');
-  // recorded clips win: welcome -> intro, goodbye -> theme_ask (and never the intro)
-  bucket.objects.set(clipKey('intro'), { bytes: new Uint8Array([1]) });
-  assert.equal((await resolveCallMoment(env, 'welcome')).route, 'recorded');
-  assert.deepEqual(await resolveCallMoment(env, 'goodbye'), { route: 'none' }, 'the intro clip is not a goodbye');
-  bucket.objects.set(clipKey('theme_ask'), { bytes: new Uint8Array([1]) });
+  assert.equal(CALL_MOMENTS.welcome.voiceMoment, undefined, 'no moment has a voice line any more');
+  // welcome -> the welcome clip, goodbye -> the goodbye clip (never the other one)
+  bucket.objects.set(clipKey('welcome'), { bytes: new Uint8Array([1]) });
+  const welcome = await resolveCallMoment(env, 'welcome');
+  assert.equal(welcome.route, 'recorded'); assert.equal(welcome.clipUrl, '/api/avatar/clip/welcome');
+  assert.deepEqual(await resolveCallMoment(env, 'goodbye'), { route: 'none' }, 'the welcome clip is not a goodbye');
+  bucket.objects.set(clipKey('goodbye'), { bytes: new Uint8Array([1]) });
   const bye = await resolveCallMoment(env, 'goodbye');
-  assert.equal(bye.route, 'recorded'); assert.equal(bye.tag, 'theme_ask');
+  assert.equal(bye.route, 'recorded'); assert.equal(bye.tag, 'goodbye');
+  const route = await (await get(momentRoute, 'welcome')).json();
+  assert.equal(route.route, 'recorded'); assert.equal(route.audioUrl, undefined);
   // a failed R2 read is "none": the window stays on the listen loop and the chat carries on
   assert.deepEqual(await resolveCallMoment({ ...FISH, PL_CLIPS: fakeBucket({ failHead: true }) }, 'welcome'), { route: 'none' });
 }
+
 
 console.log('talking-scooter contracts passed');
