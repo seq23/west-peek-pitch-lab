@@ -34,8 +34,12 @@ const env = {
   NETWORK_OS_PITCH_LAB_PACKET_ENDPOINT: QUEUE,
   NETWORK_OS_PROFILE_CAPTURE_ENABLED: 'true',
   NETWORK_OS_PROFILE_CAPTURE_ENDPOINT: `${QUEUE}-profile`,
-  NETWORK_OS_SHARED_SECRET: 'q'.repeat(32)
+  NETWORK_OS_SHARED_SECRET: 'q'.repeat(32),
+  // The stuck-alarm email: the forms-mailer service binding (primary) and Resend (backup). Fakes only: no real email goes out.
+  FORMS_MAILER_SECRET: 'm'.repeat(32),
+  FORMS_MAILER: { fetch: async (url, init) => { alarm.mailer.push({ url: String(url), secret: init.headers['x-forms-mailer-secret'], body: JSON.parse(init.body) }); return alarm.mailerReply(); } }
 };
+const alarm = { mailer: [], resend: [], mailerReply: () => Response.json({ ok: true }), resendReply: () => Response.json({ id: 'r1' }) };
 
 const upstream = { sheet: [], queue: [], turnstile: 0 };
 let queueReply = () => Response.json({ ok: true, intake_id: 'i1', profile_id: 'p1', review_status: 'lead_captured', database_write_status: 'stored', contact_created: false });
@@ -48,6 +52,7 @@ globalThis.fetch = async (url, init = {}) => {
     if (turnstileDown) throw new Error('cloudflare unreachable');
     return Response.json({ success: turnstileAcceptsAnything || String(init.body).includes('response=good-human') });
   }
+  if (u === 'https://api.resend.com/emails') { alarm.resend.push(JSON.parse(init.body)); return alarm.resendReply(); }
   if (u === SHEET_URL) { upstream.sheet.push(JSON.parse(init.body)); return Response.json({ ok: true }); }
   if (u.startsWith(QUEUE)) { upstream.queue.push(JSON.parse(init.body)); return queueReply(); }
   throw new Error(`unexpected call in test: ${u}`);
@@ -358,28 +363,75 @@ const SUB = 'abcd1234abcd1234abcd1234abcd1234';
   }
 }
 
-// 15. /api/pitch/lead-stuck: one log line per stuck submission, no personal details, signed session only.
+// 15. /api/pitch/lead-stuck: a log line AND an alarm email to the developer's two inboxes, once per stuck
+// submission, no personal details, signed session only. Fakes only: no real email is sent.
 {
   const lines = []; const realError = console.error; console.error = (...a) => { lines.push(a.map(String).join(' ')); };
+  const stuckLines = () => lines.filter((l) => l.startsWith('pitch lab lead stuck') && !/email/.test(l));
+  const forgotten = ['TEST Founder', 'test-founder@example.com', 'TEST Co'];
   try {
     const who = visitor(); const token = await newToken(who);
     const report = (b, o = {}) => post(stuck, '/api/pitch/lead-stuck', b, o.who || who, { token: 'token' in o ? o.token : token, e: o.e });
     const good = { submissionId: 'stuck1234stuck1234stuck1', attempts: 6, queuedAt: new Date(Date.now() - 5 * 3600 * 1000).toISOString(), lastErrorCode: 'LIMITS_UNAVAILABLE', name: 'TEST Founder', email: 'test-founder@example.com', companyName: 'TEST Co' };
     assert.equal((await report(good, { token: undefined })).status, 401, 'no session, no report');
-    assert.equal(lines.length, 0);
+    assert.equal(lines.length, 0); assert.equal(alarm.mailer.length, 0, 'no session, no email');
     assert.equal((await report({ ...good, submissionId: 'x' })).status, 400, 'bad id refused');
-    const r1 = await report(good); assert.equal(r1.status, 200); assert.equal(r1.body.alerted, true);
-    const logged = lines.filter((l) => l.startsWith('pitch lab lead stuck'));
+    assert.equal(alarm.mailer.length, 0, 'a refused report sends no email');
+    const r1 = await report(good); assert.equal(r1.status, 200); assert.equal(r1.body.alerted, true); assert.equal(r1.body.emailed, true);
+    const logged = stuckLines();
     assert.equal(logged.length, 1); assert.match(logged[0], /stuck1234stuck1234stuck1/); assert.match(logged[0], /"attempts":6/); assert.match(logged[0], /"waited_hours":5/);
     assert.doesNotMatch(logged[0], /TEST Founder|test-founder|TEST Co|@/, 'no personal details in the alert line');
-    const r2 = await report(good); assert.equal(r2.body.alerted, false); assert.equal(lines.filter((l) => l.startsWith('pitch lab lead stuck')).length, 1, 'once per submission');
-    const flood = visitor(); const ft = await newToken(flood); let refused = 0;
-    for (let i = 0; i < 8; i += 1) { const r = await post(stuck, '/api/pitch/lead-stuck', { ...good, submissionId: `flood${String(i).padStart(2, '0')}flood${String(i).padStart(2, '0')}flood` }, flood, { token: ft }); if (r.status === 429) refused += 1; }
+    // The email: both developer inboxes, the glaring subject, the red banner, the id and counts, no personal details.
+    assert.equal(alarm.mailer.length, 2, 'one email per developer address');
+    assert.deepEqual(alarm.mailer.map((m) => m.body.to).sort(), ['seq.taylor@gmail.com', 'sequoia@westpeek.ventures']);
+    for (const m of alarm.mailer) {
+      assert.equal(m.secret, 'm'.repeat(32), 'the mailer is called with its secret');
+      assert.ok(m.body.subject.startsWith('🔴 STUCK — NEEDS YOU:'), m.body.subject);
+      assert.match(m.body.html, /#c62828/); assert.match(m.body.html, /🔴 STUCK — NEEDS YOU/);
+      for (const part of [m.body.subject, m.body.text, m.body.html]) {
+        for (const f of forgotten) assert.ok(!part.includes(f), `no founder detail (${f}) in the alarm email`);
+      }
+      assert.match(m.body.text, /stuck1234stuck1234stuck1/); assert.match(m.body.text, /6 tries/); assert.match(m.body.text, /5 hours/); assert.match(m.body.text, /LIMITS_UNAVAILABLE/);
+    }
+    const r2 = await report(good); assert.equal(r2.body.alerted, false); assert.equal(stuckLines().length, 1, 'once per submission'); assert.equal(alarm.mailer.length, 2, 'no second email for the same submission');
+    // Abuse: one address cannot flood the alarm, and all addresses together cannot send more than 4 emails an hour.
+    const flood = visitor(); const ft = await newToken(flood); let refused = 0; let held = 0;
+    for (let i = 0; i < 8; i += 1) { const r = await post(stuck, '/api/pitch/lead-stuck', { ...good, submissionId: `flood${String(i).padStart(2, '0')}flood${String(i).padStart(2, '0')}flood` }, flood, { token: ft }); if (r.status === 429) refused += 1; if (r.body?.emailed === false) held += 1; }
     assert.ok(refused >= 1, 'one address cannot flood the alert log');
+    assert.ok(held >= 1, 'past the hourly cap the report is logged but not emailed');
+    assert.ok(alarm.mailer.length <= 4 * 2, `at most 4 alarm emails an hour (saw ${alarm.mailer.length / 2})`);
+    // KV down: still logs AND still emails (an alarm errs loud), flagged.
     const brokenKv = { get: async () => { throw new Error('kv down'); }, put: async () => { throw new Error('kv down'); }, delete: async () => { throw new Error('kv down'); } };
-    const w3 = visitor(); const t3 = await newToken(w3);
+    const w3 = visitor(); const t3 = await newToken(w3); const before3 = alarm.mailer.length;
     const r3 = await post(stuck, '/api/pitch/lead-stuck', { ...good, submissionId: 'kvdownstuck1234kvdown' }, w3, { token: t3, e: { ...env, PITCH_LAB_LIMITS: brokenKv } });
     assert.equal(r3.body.alerted, true); assert.ok(lines.some((l) => /kvdownstuck1234kvdown/.test(l) && /"dedupe":"unavailable"/.test(l)), 'an unreadable counter still alerts, flagged');
+    assert.equal(alarm.mailer.length, before3 + 2, 'an unreadable counter still sends the email');
+
+    // Outage: each way the email can fail ends refused (502), never "alerted", and the report can be retried.
+    resetMemoryStore();
+    const w4 = visitor(); const t4 = await newToken(w4);
+    const lost = { ...good, submissionId: 'mailfail1234mailfail1234' };
+    const send4 = (e) => post(stuck, '/api/pitch/lead-stuck', lost, w4, { token: t4, e });
+    alarm.mailerReply = () => new Response('boom', { status: 500 }); const mailer0 = alarm.mailer.length; const resend0 = alarm.resend.length;
+    const viaBackup = await send4({ ...env, EMAIL_API_KEY: 're_test_key', EMAIL_FROM: 'Pitch Lab <pitchlab@example.test>' });
+    assert.equal(viaBackup.status, 200, 'the mailer failing falls back to Resend'); assert.equal(viaBackup.body.emailed, true);
+    assert.equal(alarm.mailer.length - mailer0, 2); assert.equal(alarm.resend.length - resend0, 2, 'Resend carried it to both addresses');
+    assert.ok(alarm.resend.every((r) => r.subject.startsWith('🔴 STUCK — NEEDS YOU:') && !forgotten.some((f) => JSON.stringify(r).includes(f))));
+    resetMemoryStore(); alarm.resendReply = () => new Response('nope', { status: 401 });
+    const bothDown = await send4({ ...env, EMAIL_API_KEY: 're_test_key', EMAIL_FROM: 'Pitch Lab <pitchlab@example.test>' });
+    assert.equal(bothDown.status, 502, bothDown.text); assert.equal(bothDown.body.error_code, 'ALERT_EMAIL_FAILED'); assert.notEqual(bothDown.body.alerted, true);
+    assert.ok(lines.some((l) => /email NOT sent/.test(l) && /mailkey|mailfail1234mailfail1234/.test(l)), 'a failed email is logged');
+    alarm.mailerReply = () => Response.json({ ok: true }); alarm.resendReply = () => Response.json({ id: 'r2' });
+    const retry = await send4(env); assert.equal(retry.status, 200, 'a failed email leaves the submission unmarked, so the browser retry sends it'); assert.equal(retry.body.emailed, true);
+    resetMemoryStore();
+    const w5 = visitor(); const t5 = await newToken(w5); const mailer1 = alarm.mailer.length;
+    const unconfigured = await post(stuck, '/api/pitch/lead-stuck', { ...good, submissionId: 'noconfig1234noconfig12' }, w5, { token: t5, e: { ...env, FORMS_MAILER: undefined, FORMS_MAILER_SECRET: '', EMAIL_API_KEY: 'DISABLED_UNLESS_EMAIL_PROVIDER_SELECTED' } });
+    assert.equal(unconfigured.status, 502); assert.equal(unconfigured.body.error_code, 'ALERT_EMAIL_NOT_CONFIGURED'); assert.equal(alarm.mailer.length, mailer1);
+    assert.ok(lines.some((l) => /noconfig1234noconfig12/.test(l)), 'the log line still names it when no email channel is configured');
+    // A thrown mailer (network) is also a refusal, not a crash.
+    resetMemoryStore(); const w6 = visitor(); const t6 = await newToken(w6);
+    const thrown = await post(stuck, '/api/pitch/lead-stuck', { ...good, submissionId: 'thrown1234thrown1234th' }, w6, { token: t6, e: { ...env, FORMS_MAILER: { fetch: async () => { throw new Error('service binding down'); } } } });
+    assert.equal(thrown.status, 502); assert.equal(thrown.body.error_code, 'ALERT_EMAIL_FAILED');
   } finally { console.error = realError; }
 }
 
