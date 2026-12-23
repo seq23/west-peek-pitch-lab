@@ -56,7 +56,7 @@ jobs:
   # hours while every contract test stayed green. See tests/e2e/practice-profile-form.spec.mjs.
   practice-profile-form:
     name: practice profile form (browser)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Check out the commit under test
