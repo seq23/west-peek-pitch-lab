@@ -39,6 +39,8 @@ export default defineConfig({
     { name: 'mobile-chromium', use: { ...devices['Pixel 5'], launchOptions: browserLaunchOptions } },
     // scroll-journey.spec.mjs sets its own viewports; only the engine differs here
     { name: 'walk-chromium', use: { browserName: 'chromium', launchOptions: browserLaunchOptions } },
-    { name: 'walk-webkit', use: { browserName: 'webkit' } }
+    { name: 'walk-webkit', use: { browserName: 'webkit' } },
+    // the iPhone engine: the step scroll is checked here too (practice-step-scroll.spec.mjs)
+    { name: 'phone-webkit', use: { ...devices['iPhone 14'] } }
   ]
 });
