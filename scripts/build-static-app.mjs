@@ -45,6 +45,7 @@ function copyPublicAssetDir(relativeDir) {
 
 copyPublicAssetDir('assets/avatar');
 copyPublicAssetDir('assets/brand');
+copyPublicAssetDir('assets/demo');
 
 const runtimeSource = path.join(root, 'src/runtime');
 const runtimeTarget = path.join(dist, 'assets');
@@ -64,7 +65,8 @@ const clientEntryAliases = {
   'aiStoryCardClient.mjs': 'ai-story-card.js',
   'shareFlow.mjs': 'share-flow.js',
   'deleteMyInfo.mjs': 'delete-my-info.js',
-  'sessionExperience.mjs': 'session-experience.js'
+  'sessionExperience.mjs': 'session-experience.js',
+  'demoPlayer.mjs': 'demo-player.js'
 };
 for (const [moduleFile, outputName] of Object.entries(clientEntryAliases)) {
   fs.copyFileSync(path.join(runtimeSource, moduleFile), path.join(runtimeTarget, outputName));
