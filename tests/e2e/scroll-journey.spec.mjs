@@ -107,7 +107,14 @@ for (const viewport of VIEWPORTS) {
         await page.waitForTimeout(150);
       }
       // 5. the story card, share and thank-you
-      await page.goto('/story-card/', { waitUntil: 'networkidle' });
+      await page.goto('/story-card/', { waitUntil: 'domcontentloaded' });
+      // The panels under the card wait for the card to render (so nothing moves). They must never leave a
+      // visitor looking at a blank space: visible within 1 second of load (toBeVisible is false for visibility:hidden).
+      stepName = '04-story-card';
+      for (const panel of ['.story-review-layout .ai-review-panel', '.story-review-layout .practice-out-loud-panel']) {
+        await expect(page.locator(panel).first(), `STORY_PANEL_HIDDEN ${panel} not visible within 1s of load`).toBeVisible({ timeout: 1000 });
+      }
+      await page.waitForLoadState('networkidle');
       await check('04-story-card');
       await page.goto('/share/', { waitUntil: 'networkidle' });
       await check('05-share');
