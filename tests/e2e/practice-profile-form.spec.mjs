@@ -179,6 +179,8 @@ for (const viewport of [{ width: 375, height: 560 }, { width: 390, height: 844 }
         const harness = createPlainFormHarness();
         await servePlainForm(page, harness);
         if (scriptMode !== 'JavaScript off') await page.route('**/assets/*.js', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: "throw new Error('dead script');" }));
+        // The call window's listen loop autoplays on this page; an empty 200 keeps a decoding video from starving the tap's stability check.
+        await page.route('**/api/avatar/loop/**', (route) => route.fulfill({ status: 200, contentType: route.request().url().endsWith('.jpg') ? 'image/jpeg' : 'video/webm', body: '' }));
         await page.goto('/practice/');
         await page.getByRole('textbox', { name: /^Name\b/i }).tap({ timeout: 10_000 });
         await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
