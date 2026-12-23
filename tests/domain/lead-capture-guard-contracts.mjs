@@ -10,6 +10,7 @@ import * as session from '../../functions/api/session.js';
 import * as profile from '../../functions/api/pitch/profile-capture.js';
 import * as share from '../../functions/api/pitch/share.js';
 import * as stuck from '../../functions/api/pitch/lead-stuck.js';
+import { stuckAlarmEmail } from '../../src/server/security/stuckAlarm.mjs';
 import { sanitizeProfileBody, sanitizeShareBody } from '../../src/server/security/leadCaptureGuard.mjs';
 import { addFounderToNetworkSheet } from '../../src/server/network/siteFormIntakeClient.mjs';
 
@@ -433,6 +434,26 @@ const SUB = 'abcd1234abcd1234abcd1234abcd1234';
     const thrown = await post(stuck, '/api/pitch/lead-stuck', { ...good, submissionId: 'thrown1234thrown1234th' }, w6, { token: t6, e: { ...env, FORMS_MAILER: { fetch: async () => { throw new Error('service binding down'); } } } });
     assert.equal(thrown.status, 502); assert.equal(thrown.body.error_code, 'ALERT_EMAIL_FAILED');
   } finally { console.error = realError; }
+}
+
+// 15b. A drill report (id starts TEST) says TEST in the subject, banner and first line, so it is never read as a real
+// stuck founder (22 Dec 2026: the go-live alarm landed with TEST only in the body). A real id is labelled exactly as before.
+{
+  const test = stuckAlarmEmail({ submissionId: 'TEST-golive-1234567890', attempts: 3, waitedHours: 2, lastErrorCode: 'X' });
+  assert.ok(test.subject.startsWith('TEST — '), `a TEST id starts the subject with "TEST — ": ${test.subject}`);
+  assert.ok(test.subject.includes('🔴 STUCK — NEEDS YOU:'), 'the usual stuck prefix still follows');
+  assert.ok(test.text.startsWith('THIS IS A TEST.'), 'the text opens with the TEST line');
+  assert.match(test.html, /TEST — 🔴 STUCK — NEEDS YOU<\/div>/, 'the red banner says TEST');
+  const real = stuckAlarmEmail({ submissionId: 'a1b2c3d4e5f6a7b8c9d0', attempts: 3, waitedHours: 2, lastErrorCode: 'X' });
+  assert.ok(real.subject.startsWith('🔴 STUCK — NEEDS YOU:'), 'a real id keeps the plain stuck subject');
+  assert.doesNotMatch(real.subject + real.text + real.html, /TEST/, 'a real report never mentions TEST');
+  // Through the real route: the email that would reach the two inboxes.
+  resetMemoryStore(); alarm.mailer.length = 0; alarm.mailerReply = () => Response.json({ ok: true });
+  const w = visitor(); const t = await newToken(w);
+  const sent = await post(stuck, '/api/pitch/lead-stuck', { submissionId: 'TEST-route-drill-123456', attempts: 2, queuedAt: new Date(Date.now() - 3600 * 1000).toISOString(), lastErrorCode: 'DRILL' }, w, { token: t });
+  assert.equal(sent.status, 200, sent.text); assert.equal(alarm.mailer.length, 2);
+  assert.ok(alarm.mailer.every((m) => m.body.subject.startsWith('TEST — ') && /TEST — 🔴 STUCK/.test(m.body.html)), 'the routed TEST email says TEST in subject and banner');
+  resetMemoryStore(); alarm.mailer.length = 0;
 }
 
 // 16. Method guard unchanged.
