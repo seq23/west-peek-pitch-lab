@@ -20,7 +20,7 @@ export function renderScooterStage(route, { lobby = false } = {}) {
   return `
     <section class="scooter-stage avatar-card ${lobby ? 'scooter-stage-lobby' : 'scooter-stage-session'}" data-scooter-stage data-scooter-companion data-scooter-moment="${escapeAttribute(moment.label)}" data-media-kind="${escapeAttribute(moment.kind)}" aria-labelledby="${titleId}">
       <div class="scooter-stage-visual">
-        <img class="scooter-stage-photo avatar-photo" src="${moment.posterPath}" alt="AI Scooter" loading="eager" />
+        <img class="scooter-stage-photo avatar-photo" src="${moment.posterPath}" width="400" height="400" alt="AI Scooter" loading="eager" />
         <div class="scooter-stage-presence">
           <span class="presence-dot" aria-hidden="true"></span>
           <span>AI Scooter</span>

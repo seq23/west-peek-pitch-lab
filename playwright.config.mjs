@@ -36,6 +36,9 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'], launchOptions: browserLaunchOptions } },
-    { name: 'mobile-chromium', use: { ...devices['Pixel 5'], launchOptions: browserLaunchOptions } }
+    { name: 'mobile-chromium', use: { ...devices['Pixel 5'], launchOptions: browserLaunchOptions } },
+    // scroll-journey.spec.mjs sets its own viewports; only the engine differs here
+    { name: 'walk-chromium', use: { browserName: 'chromium', launchOptions: browserLaunchOptions } },
+    { name: 'walk-webkit', use: { browserName: 'webkit' } }
   ]
 });
