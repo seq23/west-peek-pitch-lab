@@ -324,7 +324,7 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
   test('share page blocks placeholder submission when no AI Pitch Story Card exists', async ({ page }) => {
     await page.goto('/share');
     await expect(page.locator('body')).toContainText('Start with your founder profile');
-    await expect(page.locator('body')).toContainText('West Peek receives your pitch answers and Founder Story Card only if you choose to share them');
+    await expect(page.locator('body')).toContainText('West Peek receives your name, email and company only if you tick the founder-network box, and your pitch answers and Founder Story Card only if you choose to share them');
     const shareStatus = await page.evaluate((key) => localStorage.getItem(key), STORAGE_SHARE_STATUS_KEY);
     expect(shareStatus).toBeNull();
     await expectNoForbiddenPromises(page);

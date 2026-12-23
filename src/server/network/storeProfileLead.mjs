@@ -5,21 +5,45 @@
 import { addFounderToNetworkSheet } from './siteFormIntakeClient.mjs';
 import { submitPitchLabProfileLead } from './networkOsClient.mjs';
 import { settleSubmission } from '../security/leadCaptureGuard.mjs';
+import { consentIsExplicit, recordNetworkConsent } from './networkConsent.mjs';
 
 const NOT_SAVED = 'We could not save your details yet. They are kept in this browser and will be sent again.';
 
+export const NOT_ADDED_ANSWER = { ok: true, received: false, network_added: false, message: 'You are not on the West Peek founder network and nothing was sent to West Peek. You can still practise.' };
+
 export async function storeProfileLead({ body, env, claim, context = 'Captured at the Pitch Lab profile gate.' }) {
+  // Her legal call, 23 Dec 2026: nobody is added to the founder network, and nothing about them goes
+  // to West Peek, unless they ticked the box. The flag comes from the request, so a caller can lie:
+  // a missing, forged or old-wording flag changes nothing and sends nothing.
+  if (!consentIsExplicit(body?.consent)) {
+    await settleSubmission(claim, { stored: false });
+    return { status: 200, answer: { ...NOT_ADDED_ANSWER } };
+  }
+  // A ticked box with no usable email (the sanitiser blanks a malformed one) is the caller's own mistake:
+  // 400 "fix your email", not a retryable 503, and nothing is recorded or sent.
+  if (!body?.founder?.email) {
+    await settleSubmission(claim, { stored: false });
+    return { status: 400, answer: { ok: false, error_code: 'VALIDATION_FAILED', errors: { founder: { email: 'A valid email is needed to add you to the network.' } }, received: false, network_added: false, sheet: 'invalid' } };
+  }
+  // The yes is written down (and read back) BEFORE anything is sent. If it cannot be stored, nobody
+  // is added: refused with a retryable 503, never "added anyway".
+  const recorded = await recordNetworkConsent(env, body.founder?.email);
+  if (!recorded) {
+    console.error('pitch lab network consent not recorded; nobody added');
+    await settleSubmission(claim, { stored: false });
+    return { status: 503, answer: { ok: false, received: false, network_added: false, error_code: 'CONSENT_NOT_RECORDED', message: NOT_SAVED } };
+  }
   // One submission id reaches the sheet as its submission id, so a retry of the same submission is the
   // same sheet submission, and the guard answers a finished one from its record.
   let result; let sheet;
   try {
-    // The founder goes to the master network sheet AND, as before, to the review
-    // queue. Owner's rule, 22 Sep 2026: Pitch Lab is a lead generation engine, so
-    // these people belong in the network. The queue handoff is unchanged.
+    // The founder who ticked goes to the master network sheet AND, as before, to the review
+    // queue. Owner's rule, 22 Sep 2026: Pitch Lab is a lead generation engine; qualified 23 Dec 2026:
+    // only people who opted in. The queue handoff is unchanged.
     [result, sheet] = await Promise.all([
       submitPitchLabProfileLead(body, env),
       addFounderToNetworkSheet(
-        { founder: { ...body.founder, company_name: body.founder.companyName }, form: 'pitch_lab_profile', submissionId: body.submissionId ? `pitchlab_${body.submissionId}` : '', context },
+        { founder: { ...body.founder, company_name: body.founder.companyName }, form: 'pitch_lab_profile', submissionId: body.submissionId ? `pitchlab_${body.submissionId}` : '', context, networkOptIn: true },
         env
       )
     ]);

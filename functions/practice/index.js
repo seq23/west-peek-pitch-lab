@@ -39,16 +39,21 @@ function page(status, title, inner) {
 </html>`, { status, headers: HEADERS });
 }
 
-const gotIt = () => page(200, 'We got it', `<section class="boundary-card" data-plain-form-result="received"><h1>We got it.</h1><p>West Peek has your name, email and company.</p><p>The practice room itself needs JavaScript. To practice your pitch with AI Scooter, turn JavaScript on or try another browser, then open the practice page again.</p><div class="actions"><a class="button primary" href="/practice/">Open the practice page</a></div><p class="profile-privacy">Want your details changed or removed? Go to <a href="/delete-my-info/">Delete / Update My Info</a>.</p></section>`);
+const gotIt = () => page(200, 'We got it', `<section class="boundary-card" data-plain-form-result="received"><h1>You are on the founder network.</h1><p>West Peek has your name, email and company because you ticked the founder-network box.</p><p>The practice room itself needs JavaScript. To practice your pitch with AI Scooter, turn JavaScript on or try another browser, then open the practice page again.</p><div class="actions"><a class="button primary" href="/practice/">Open the practice page</a></div><p class="profile-privacy">Want your details changed or removed? Go to <a href="/delete-my-info/">Delete / Update My Info</a>.</p></section>`);
+
+// The box was left unticked: nothing was stored or sent. Said plainly, because the founder may think they signed up.
+const notAdded = () => page(200, 'Nothing was sent', `<section class="boundary-card" data-plain-form-result="not-added"><h1>Nothing was sent to West Peek.</h1><p>You did not tick the founder-network box, so West Peek has none of your details and you are not on the network.</p><p>The practice room itself needs JavaScript. To practice your pitch with AI Scooter, turn JavaScript on or try another browser, then open the practice page again.</p><div class="actions"><a class="button primary" href="/practice/">Open the practice page</a></div></section>`);
 
 const tryAgain = (status, message, values) => page(status, 'Not sent yet', `<section class="boundary-card" data-plain-form-result="not-saved"><h1>Your details were not sent yet.</h1></section>${profileFormHtml({ values, error: message })}`);
 
 export async function onRequestPost({ request, env }) {
   const guard = await guardPlainFormLead({ request, env });
+  if (!guard.ok && guard.notAdded) return notAdded();
   let failure = guard.ok ? null : guard;
   if (guard.ok) {
     const body = sanitizeProfileBody(guard.body);
     const { status, answer } = await storeProfileLead({ body, env, claim: guard.claim, context: 'Captured at the Pitch Lab profile gate (plain form, no page script).' });
+    if (answer.ok === true && answer.network_added === false) return notAdded();
     if (answer.received) return gotIt();
     failure = status === 400
       ? { status, message: 'Name, a valid email, and company or project are required.' }

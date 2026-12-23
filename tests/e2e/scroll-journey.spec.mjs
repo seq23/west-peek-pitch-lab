@@ -94,8 +94,10 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
       await page.getByRole('textbox', { name: /^Email\b/i }).fill(FOUNDER.email);
       await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
+      // deliberate update (23 Dec 2026 legal PR): the founder-network box is unticked by default, so this journey ticks it to reach the saved state
+      await page.getByRole('checkbox', { name: /Add me to the West Peek founder network/i }).check();
       await page.getByRole('button', { name: /Continue to your first question/i }).click();
-      await expect(page.locator('[data-profile-sync-status]')).toContainText(/Profile saved with West Peek|We received your details/i);
+      await expect(page.locator('[data-profile-sync-status]')).toContainText(/You are on the West Peek founder network|We received your details/i);
       // 4. the deck choice, then the questions
       const noDeck = page.locator('[data-no-deck]');
       if (await noDeck.isVisible().catch(() => false)) await noDeck.click();
