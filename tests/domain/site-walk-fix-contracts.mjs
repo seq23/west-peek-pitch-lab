@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Findings of the 23 Dec 2026 walk of pitch.joinwestpeek.com as a first-time founder. Each block names the
+// Findings of the 23 Dec 2026 walk of pitchlab.joinwestpeek.com as a first-time founder. Each block names the
 // thing a person (or a search engine) hit, and fails if it comes back.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -34,7 +34,7 @@ for (const r of sitemapRoutes()) {
 }
 const ld = pages['/'].match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
 assert.ok(ld, 'home has JSON-LD');
-assert.equal(JSON.parse(ld[1]).url, 'https://pitch.joinwestpeek.com/', 'JSON-LD names the canonical home');
+assert.equal(JSON.parse(ld[1]).url, 'https://pitchlab.joinwestpeek.com/', 'JSON-LD names the canonical home');
 assert.ok(!pages['/privacy'].includes('application/ld+json'), 'only the home page carries JSON-LD');
 
 // 4. The submission-status page is noindex and is not in the sitemap; every other page is indexable and listed.
@@ -44,7 +44,7 @@ const sitemap = sitemapXml();
 assert.ok(!sitemap.includes('/thank-you'), 'sitemap leaves out the status page');
 for (const r of PHASE_2_ROUTES.filter((x) => x !== '/thank-you')) {
   assert.ok(!/name="robots"/.test(pages[r]), `${r} is indexable`);
-  assert.ok(sitemap.includes(`<loc>https://pitch.joinwestpeek.com${r === '/' ? '/' : `${r}/`}</loc>`), `${r} is in the sitemap`);
+  assert.ok(sitemap.includes(`<loc>https://pitchlab.joinwestpeek.com${r === '/' ? '/' : `${r}/`}</loc>`), `${r} is in the sitemap`);
 }
 
 // 5. The two pages that promise a way to reach West Peek give one, as a real mailto link.
@@ -62,12 +62,12 @@ const founderText = [...Object.values(pages).map(visible), JSON.stringify(card),
 for (const re of FORBIDDEN) assert.ok(!re.test(founderText), `no ${re} in founder-facing text`);
 assert.match(describeCaptureStatus({ ok: true }), /Profile saved with West Peek/);
 
-// 7. The one-line pitch never joins two sentences with "..", ". for" or a doubled stop.
+// 7. The one-line pitch is the founder's own sentence: no "..", no "for <who>" splice (walk 23 Dec: "pay ahead for TEST answer").
 const joined = createLocalDraftStoryCard({ ...answers, what_building: 'A guided pitch-practice room for founders.', who_for: 'Pre-seed founders who need a clearer pitch.' });
-assert.equal(joined.oneLinePitch, 'A guided pitch-practice room for founders for Pre-seed founders who need a clearer pitch.');
+assert.equal(joined.oneLinePitch, 'A guided pitch-practice room for founders.', 'the one-liner is the founder\'s own building sentence, never two answers spliced');
 assert.ok(!/\.\./.test(joined.oneLinePitch) && !/\. for /.test(joined.oneLinePitch), 'no doubled stop');
 const bare = createLocalDraftStoryCard({ ...answers, what_building: 'A pitch practice room with an AI coach', who_for: 'early stage founders in Memphis' });
-assert.equal(bare.oneLinePitch, 'A pitch practice room with an AI coach for early stage founders in Memphis.', 'answers with no final stop still end in one');
+assert.equal(bare.oneLinePitch, 'A pitch practice room with an AI coach.', 'an answer with no final stop still ends in exactly one');
 
 // 8. A made-up address gets a real 404 page (build writes it as 404.html), never the home page, and it is not indexed.
 const nf = renderNotFoundPage();
@@ -81,7 +81,7 @@ assert.ok(!nf.includes('Turn your startup story into a pitch'), 'the 404 page is
 // 9. Static files the build copies or writes.
 const llms = fs.readFileSync(new URL('../../public/llms.txt', import.meta.url), 'utf8');
 assert.ok(llms.startsWith('# West Peek Pitch Lab'), 'llms.txt starts with the site name');
-for (const r of sitemapRoutes()) assert.ok(llms.includes(`https://pitch.joinwestpeek.com${r === '/' ? '/' : `${r}/`}`) || ['/practice', '/story-card', '/share'].includes(r), `llms.txt lists ${r}`);
+for (const r of sitemapRoutes()) assert.ok(llms.includes(`https://pitchlab.joinwestpeek.com${r === '/' ? '/' : `${r}/`}`) || ['/practice', '/story-card', '/share'].includes(r), `llms.txt lists ${r}`);
 const build = fs.readFileSync(new URL('../../scripts/build-static-app.mjs', import.meta.url), 'utf8');
 assert.match(build, /'404\.html'/, 'the build writes 404.html');
 assert.match(build, /'llms\.txt'/, 'the build copies llms.txt');

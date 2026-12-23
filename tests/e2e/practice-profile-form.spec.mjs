@@ -44,7 +44,7 @@ test('the profile form POSTs to the capture route with no page errors and nothin
   await page.goto('/practice/');
   await expect(page.locator('[data-profile-form]')).toBeVisible();
   await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
-  await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
+  await page.getByRole('textbox', { name: /^Email\b/i }).fill(FOUNDER.email);
   await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
 
   const posted = page.waitForRequest((request) => new URL(request.url()).pathname === '/api/pitch/profile-capture', { timeout: 15_000 });
@@ -84,7 +84,7 @@ test('with the page script dead, the native form submit is a POST and never puts
   await expect(page.locator('[data-profile-form]')).toBeVisible();
   await page.evaluate(() => { const form = document.querySelector('[data-profile-form]'); form.replaceWith(form.cloneNode(true)); });
   await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
-  await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
+  await page.getByRole('textbox', { name: /^Email\b/i }).fill(FOUNDER.email);
   await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
   // Whatever the server answers to the stray POST, only the request itself is under test.
   await page.route((url) => url.pathname === '/practice/' || url.pathname === '/practice', (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 200, contentType: 'text/html', body: '<p>posted</p>' }) : route.fallback()));
@@ -120,7 +120,7 @@ async function fillAndSend(page) {
   const name = page.getByRole('textbox', { name: /^Name\b/i });
   await press(name);
   await name.fill(FOUNDER.name);
-  await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
+  await page.getByRole('textbox', { name: /^Email\b/i }).fill(FOUNDER.email);
   await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
   await send(page);
 }
@@ -147,7 +147,7 @@ test.describe('with JavaScript off', () => {
     await page.goto('/practice/');
     await fillAndSend(page);
     await expect(page.getByRole('heading', { name: 'Your details were not sent yet.' })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: /^Work email\b/i })).toHaveValue(FOUNDER.email);
+    await expect(page.getByRole('textbox', { name: /^Email\b/i })).toHaveValue(FOUNDER.email);
     harness.state.down = false;
     await send(page);
     await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
@@ -179,7 +179,7 @@ for (const viewport of [{ width: 375, height: 560 }, { width: 390, height: 844 }
         await page.goto('/practice/');
         await page.getByRole('textbox', { name: /^Name\b/i }).tap({ timeout: 10_000 });
         await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
-        await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
+        await page.getByRole('textbox', { name: /^Email\b/i }).fill(FOUNDER.email);
         await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
         await sendButton(page).tap({ timeout: 10_000 });
         await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();

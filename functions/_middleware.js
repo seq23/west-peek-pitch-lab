@@ -1,6 +1,6 @@
 // The *.pages.dev preview host serves the same pages as the custom domain and
 // sets no canonical of its own, so search engines can index the preview URL as
-// a competing copy of pitch.joinwestpeek.com. The pages now carry a
+// a competing copy of pitchlab.joinwestpeek.com. The pages now carry a
 // cross-domain canonical; this adds the header-level defense, which also covers
 // non-HTML responses that cannot carry a <link> tag.
 //

@@ -109,6 +109,16 @@ export const SCOOTER_MEDIA_MOMENTS = {
     reviewAboveWords: SCOOTER_MVP_V1_MEDIA_CONTRACT.scriptGuidance.share_cta.reviewAboveWords,
     blocksJourney: false
   },
+  thank_you_static: {
+    label: 'Thank you',
+    route: '/thank-you',
+    // Neutral until the page has found a confirmed share in this browser; shareFlow.mjs then swaps in THANK_YOU_DOCK_SCRIPT.
+    script: 'This page shows whether your Founder Story Card reached West Peek.',
+    kind: 'static_text',
+    posterPath: '/assets/avatar/scooter-avatar-source.png',
+    providerRequired: false,
+    blocksJourney: false
+  },
   practice_out_loud_prompt: {
     label: 'Practice Out Loud',
     route: '/story-card',
@@ -125,5 +135,6 @@ export function getScooterMomentForRoute(route = '/') {
   if (route === '/practice') return SCOOTER_MEDIA_MOMENTS.practice_idle;
   if (route === '/story-card') return SCOOTER_MEDIA_MOMENTS.final_summary_dynamic;
   if (route === '/share') return SCOOTER_MEDIA_MOMENTS.share_close_cached;
+  if (route === '/thank-you') return SCOOTER_MEDIA_MOMENTS.thank_you_static;
   return SCOOTER_MEDIA_MOMENTS.welcome_cached;
 }

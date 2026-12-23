@@ -4,9 +4,11 @@
 // had three equally valid candidates for the same content and nothing saying
 // which one is the site. This names one.
 //
-// pitch.joinwestpeek.com is the choice because the site carried no canonical
-// tags of its own to inherit a preference from.
-export const CANONICAL_ORIGIN = 'https://pitch.joinwestpeek.com';
+// pitchlab.joinwestpeek.com is the choice (her walk of 23 Dec 2026): it names the product.
+// pitch.joinwestpeek.com keeps answering 200 and carries this canonical, so search engines
+// consolidate on pitchlab without a redirect that would strand a founder's saved answers
+// (localStorage is per host).
+export const CANONICAL_ORIGIN = 'https://pitchlab.joinwestpeek.com';
 
 // scripts/build-static-app.mjs writes every non-root route as
 // dist/<route>/index.html and emits a `/<route> /<route>/ 301` redirect, so the

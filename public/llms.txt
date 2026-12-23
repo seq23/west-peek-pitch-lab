@@ -5,13 +5,13 @@
 Pitch Lab is practice, not an investment decision. Sharing never guarantees funding, a meeting or an introduction. AI Scooter is an AI coach and its output can be wrong.
 
 ## Pages
-- [Home](https://pitch.joinwestpeek.com/): what Pitch Lab is
-- [How it works](https://pitch.joinwestpeek.com/how-it-works/): the three steps, about 5 to 7 minutes
-- [Start practice](https://pitch.joinwestpeek.com/practice/): name, email and company, then the questions
-- [Privacy](https://pitch.joinwestpeek.com/privacy/): what is collected and which outside AI services see answers
-- [AI disclosure](https://pitch.joinwestpeek.com/ai-disclosure/)
-- [Data and consent](https://pitch.joinwestpeek.com/data-consent/)
-- [Founder network notice](https://pitch.joinwestpeek.com/founder-network-notice/)
-- [Terms](https://pitch.joinwestpeek.com/terms/)
-- [Contact](https://pitch.joinwestpeek.com/contact/): os@joinwestpeek.com
-- [Delete or update my info](https://pitch.joinwestpeek.com/delete-my-info/)
+- [Home](https://pitchlab.joinwestpeek.com/): what Pitch Lab is
+- [How it works](https://pitchlab.joinwestpeek.com/how-it-works/): the three steps, about 5 to 7 minutes
+- [Start practice](https://pitchlab.joinwestpeek.com/practice/): name, email and company, then the questions
+- [Privacy](https://pitchlab.joinwestpeek.com/privacy/): what is collected and which outside AI services see answers
+- [AI disclosure](https://pitchlab.joinwestpeek.com/ai-disclosure/)
+- [Data and consent](https://pitchlab.joinwestpeek.com/data-consent/)
+- [Founder network notice](https://pitchlab.joinwestpeek.com/founder-network-notice/)
+- [Terms](https://pitchlab.joinwestpeek.com/terms/)
+- [Contact](https://pitchlab.joinwestpeek.com/contact/): os@joinwestpeek.com
+- [Delete or update my info](https://pitchlab.joinwestpeek.com/delete-my-info/)
