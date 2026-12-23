@@ -32,7 +32,7 @@ async function stubNetwork(page, outside) {
     const url = new URL(request.url());
     if (/challenges\.cloudflare\.com$/.test(url.hostname)) return route.fulfill({ status: 200, contentType: 'text/javascript', body: TURNSTILE_STUB });
     if (!/^(127\.0\.0\.1|localhost)$/.test(url.hostname) && url.hostname !== new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:4173').hostname) { outside.push(request.url()); return route.abort(); }
-    if (url.pathname === '/api/session') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'session_ready', sessionToken: 'test-session-token', expiresAt: new Date(Date.now() + 3_600_000).toISOString() }) });
+    if (url.pathname === '/api/session') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'session_ready', sessionToken: 'test-session-token', turnstileSiteKey: '1x00000000000000000000AA', expiresAt: new Date(Date.now() + 3_600_000).toISOString() }) });
     if (url.pathname === '/api/pitch/profile-capture') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, intake_id: 'i-test', profile_id: 'p-test', review_status: 'lead_captured', database_write_status: 'stubbed' }) });
     if (request.method() !== 'GET' && request.method() !== 'HEAD') return route.fulfill({ status: 202, contentType: 'application/json', body: '{"ok":true,"stubbed":true}' });
     return route.continue();
