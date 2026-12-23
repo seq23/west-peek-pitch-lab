@@ -33,7 +33,7 @@ for (const route of ['/', '/how-it-works', '/practice', '/privacy', '/contact'])
   assert.doesNotMatch(footer, /westpeek\.ventures/i, `${route} footer has no fund domain`);
   assert.doesNotMatch(footer, /\binvest(?!ment)/i, `${route} footer does not solicit investment`);
   assert.doesNotMatch(footer, /5,000\+|pitch competition winners|West Peek pitch competition/i, `${route} footer has no unproven claim`);
-  assert.doesNotMatch(footer, /contract-anchor/, `${route} footer has no hidden anchor span`);
+  assert.match(footer, /contract-anchor[^>]*>[^<]*AI Scooter is an AI storytelling coach inspired by Scooter Taylor/, `${route} footer keeps the locked AI disclosure anchor the old footer carried`);
 }
 
 // Demo: absent by default (no manifest on this branch's disk) and on a bad manifest.
