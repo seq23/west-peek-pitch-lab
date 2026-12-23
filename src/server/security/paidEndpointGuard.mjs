@@ -16,7 +16,7 @@
 //      size caps, and a render cache so a repeat costs nothing.
 // Staff (Authorization: Bearer PITCH_LAB_ADMIN_TOKEN) skip the session, Turnstile and per-visitor
 // limits, never the daily ceiling. Lead capture (/api/pitch/profile-capture, /api/pitch/share)
-// is not a paid endpoint and is not gated here.
+// is not a paid endpoint; it has its own guard in leadCaptureGuard.mjs (same session token).
 //
 // Storage: the PITCH_LAB_LIMITS KV binding; without it (tests, local preview) per-isolate memory.
 
@@ -61,7 +61,7 @@ function safeEqual(a, b) {
   return diff === 0;
 }
 function randomId(bytes = 12) { return b64url(crypto.getRandomValues(new Uint8Array(bytes))); }
-function clientIp(request) { return request.headers.get('cf-connecting-ip') || 'unknown'; }
+export function clientIp(request) { return request.headers.get('cf-connecting-ip') || 'unknown'; }
 function signingSecret(env) { const s = getEnv(env, 'PITCH_LAB_RENDER_SIGNING_SECRET'); return s.length >= 32 ? s : ''; }
 
 export function isAdminRequest(request, env) {
@@ -97,7 +97,7 @@ export async function verifySessionToken({ request, env, nowMs = Date.now() }) {
   return { ok: true, sid };
 }
 
-function store(env) {
+export function store(env) {
   const kv = env?.PITCH_LAB_LIMITS;
   if (kv && typeof kv.get === 'function' && typeof kv.put === 'function') {
     return {
@@ -146,7 +146,7 @@ const BUSY = { status: 'busy_try_tomorrow', reason: 'Scooter is very busy today.
 const SLOW_DOWN = { status: 'rate_limited', reason: 'You have used Scooter’s coaching a few times this hour. Your answers are saved; please try again a little later.' };
 const NEED_SESSION = { status: 'unauthorized', reason: 'Please refresh the page to continue with Scooter.' };
 
-async function readBody(request, maxBodyBytes) {
+export async function readBody(request, maxBodyBytes) {
   const declared = Number(request.headers.get('content-length') || 0);
   if (declared > maxBodyBytes) return { tooLarge: true };
   const raw = await request.text();
