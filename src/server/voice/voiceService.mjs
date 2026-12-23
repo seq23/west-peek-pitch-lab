@@ -65,6 +65,7 @@ export async function renderScooterVoice({ env = {}, body = {}, fetchImpl = fetc
   const status = getVoiceStatus(env, identity);
   if (!status.configured) return unavailable('Fish Audio voice clone or fallback ElevenLabs voice is not configured, or dynamic voice generation is disabled.', { provider: status.provider, preferredProvider: status.preferredProvider, fallbackProvider: status.fallbackProvider });
 
+  const canFallBack = status.provider === 'fish_audio' && status.fallbackProvider === 'elevenlabs' && status.elevenLabsConfigured;
   if (status.activeProvider === 'fish_audio') {
     const apiKey = getEnv(env, 'FISH_API_KEY') || getEnv(env, 'FISH_AUDIO_API_KEY');
     const referenceId = getEnv(env, 'FISH_VOICE_REFERENCE_ID') || getEnv(env, 'FISH_AUDIO_REFERENCE_ID');
@@ -87,12 +88,16 @@ export async function renderScooterVoice({ env = {}, body = {}, fetchImpl = fetc
           latency: getEnv(env, 'FISH_TTS_LATENCY', 'normal')
         })
       });
-      if (!response.ok) return unavailable('Fish Audio returned an error. No fake voice output was generated.', { provider: 'fish_audio', providerStatus: response.status });
+      if (!response.ok) {
+        // Fish refused (402 no credit, 5xx): fall through to ElevenLabs when it is configured as the fallback.
+        if (!canFallBack) return unavailable('Fish Audio returned an error. No fake voice output was generated.', { provider: 'fish_audio', providerStatus: response.status });
+      } else {
       const arrayBuffer = await response.arrayBuffer();
       const audioBase64 = Buffer.from(arrayBuffer).toString('base64');
       return { ok: true, httpStatus: 200, body: { status: 'voice_ready', voiceReady: true, provider: 'fish_audio', moment: validation.value.moment, audioContentType: 'audio/mpeg', audioBase64, voiceSampleSource: status.voiceSampleSource, disclosure: status.disclosure } };
+      }
     } catch {
-      return unavailable('Fish Audio request failed safely. No fake voice output was generated.', { provider: 'fish_audio' });
+      if (!canFallBack) return unavailable('Fish Audio request failed safely. No fake voice output was generated.', { provider: 'fish_audio' });
     }
   }
 

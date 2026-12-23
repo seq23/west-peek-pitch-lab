@@ -1,0 +1,46 @@
+name: Scroll walk
+
+# The scroll standard (tests/helpers/scrollCheck.mjs): every page, on a phone, a tablet and a desktop, in Chromium and
+# WebKit, is scrolled top to bottom and back. The walk fails (SCROLL_JUMP) when the layout shifts under the
+# reader, a sticky panel changes height or covers a field, a footer link is unreachable, or when the journey
+# throws any console error, page error, failed request, same-site 4xx/5xx, broken image or dead link
+# (WALK_ERROR). Every write is stubbed: nothing is stored, sent or paid. It uploads a filmstrip (one screenshot
+# per step), a video of the journey and scroll-report.json.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  walk:
+    name: scroll walk (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: npm run build
+      - name: Walk every page and scroll it
+        run: npx playwright test tests/e2e/scroll-journey.spec.mjs --project=walk-${{ matrix.engine }}
+        env:
+          CI: 'true'
+          SCROLL_WALK_OUT: test-results/scroll-walk-${{ matrix.engine }}
+      - name: Upload the filmstrip, video and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scroll-walk-${{ matrix.engine }}
+          path: test-results/scroll-walk-${{ matrix.engine }}
+          retention-days: 14

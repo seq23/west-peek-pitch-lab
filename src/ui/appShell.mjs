@@ -5,6 +5,7 @@ import { DISCLOSURES } from '../runtime/disclosures.mjs';
 import { FOOTER_LINKS } from '../runtime/footerLinks.mjs';
 import { renderHomeLanding, renderHowItWorks } from './publicLanding.mjs';
 import { loadDemoManifest } from './demoVideo.mjs';
+import { deleteMyInfoCardHtml } from '../runtime/deleteMyInfoCard.mjs';
 import { renderScooterStage, renderSessionFrame } from './sessionShell.mjs';
 import { renderPracticeWorkspace } from './practiceWorkspace.mjs';
 import { renderStoryReviewWorkspace } from './storyReviewWorkspace.mjs';
@@ -133,7 +134,7 @@ function renderRouteContent(route) {
   if (route === '/story-card') return `${renderSessionFrame({ route, eyebrow: 'Step 2 of 3', title: 'Review your Founder Story Card.', description: 'See the story you built, sharpen it with AI coaching, and rehearse it out loud.', progress: 'Review · Founder Story Card', content: renderStoryReviewWorkspace() })}${disclosurePanel(route)}`;
   if (route === '/share') return `${renderSessionFrame({ route, eyebrow: 'Step 3 of 3', title: 'Choose what happens next.', description: 'Review the completed card and share it with West Peek only if you are ready.', progress: 'Share · Consent required', content: renderShareWorkspace() })}${disclosurePanel(route)}`;
   if (route === '/thank-you') return `${renderSessionFrame({ route, eyebrow: 'Session status', title: 'Your submission status.', description: 'A confirmed receipt is required before Pitch Lab says anything was shared.', progress: 'Status', content: renderThankYouWorkspace() })}${disclosurePanel(route)}`;
-  if (route === '/delete-my-info') return `${policyPage(route)}<div data-delete-my-info-root></div>${disclosurePanel(route)}`;
+  if (route === '/delete-my-info') return `${policyPage(route)}<div data-delete-my-info-root>${deleteMyInfoCardHtml(0)}</div>${disclosurePanel(route)}`;
   return `${policyPage(route)}${disclosurePanel(route)}`;
 }
 
