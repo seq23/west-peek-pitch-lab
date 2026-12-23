@@ -40,6 +40,9 @@ test('the profile form POSTs to the capture route with no page errors and nothin
     if (/\/api\/(session|pitch\/profile-capture)$/.test(new URL(url).pathname)) return route.fallback();
     return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ ok: false, unexpected: url }) });
   });
+  // The call window loads its LISTEN loop and poster on every session page (not an API call that matters here).
+  // An empty 200 keeps the browser from logging a failed resource; the page then shows the photo, as designed.
+  await page.route('**/api/avatar/loop/**', (route) => route.fulfill({ status: 200, contentType: route.request().url().endsWith('.jpg') ? 'image/jpeg' : 'video/webm', body: '' }));
 
   await page.goto('/practice/');
   await expect(page.locator('[data-profile-form]')).toBeVisible();

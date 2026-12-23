@@ -57,6 +57,7 @@ docs/COST_AND_PROVIDER_PLAN.md
 | `AVATAR_PROVIDER` | phase9d | server_config | plain_var | forbidden | `elevenlabs_video` |
 | `AVATAR_MODE` | phase9d | server_config | plain_var | forbidden | `elevenlabs_talking_photo_key_moments` |
 | `AVATAR_DYNAMIC_GENERATION_ENABLED` | phase9d | server_config | plain_var | forbidden | `true` |
+| `AVATAR_PAID_VIDEO_ENABLED` | phase9d | server_config | plain_var | forbidden | `false` |
 | `AVATAR_RENDER_FINAL_SUMMARY_ONLY` | phase9d | server_config | plain_var | forbidden | `false` |
 | `AVATAR_MAX_SCRIPT_CHARS` | phase9d | server_config | plain_var | forbidden | `1200` |
 | `AVATAR_MAX_VIDEO_SECONDS` | phase9d | server_config | plain_var | forbidden | `65` |
@@ -73,7 +74,7 @@ docs/COST_AND_PROVIDER_PLAN.md
 | `SCOOTER_AVATAR_INTRO_VIDEO_URL` | phase9d | public_asset | plain_var | allowed_if_public_asset | `/assets/avatar/scooter-welcome.mp4` |
 | `SCOOTER_AVATAR_CLIP_MANIFEST` | phase9d | public_asset | plain_var | allowed_if_public_asset | `/assets/avatar/clip-manifest.json` |
 | `COST_GUARD_ENABLED` | phase6 | server_config | plain_var | forbidden | `true` |
-| `AVATAR_DAILY_MAX_RENDERS` | phase6 | server_config | plain_var | forbidden | `5` |
+| `AVATAR_DAILY_MAX_RENDERS` | phase6 | server_config | plain_var | forbidden | `3` |
 | `AVATAR_MONTHLY_MAX_RENDERS` | phase6 | server_config | plain_var | forbidden | `50` |
 | `AVATAR_REQUIRE_OPERATOR_APPROVAL` | phase6 | server_config | plain_var | forbidden | `false` |
 | `ALLOW_ANONYMOUS_PRACTICE` | phase3 | server_config | plain_var | forbidden | `true` |

@@ -10,6 +10,12 @@ pages_build_output_dir = "dist"
 binding = "PITCH_LAB_LIMITS"
 id = "9dbade33bb9e4e3e9622b0192bad431e"
 
+# Scooter's recorded clips (clips/<tag>.mp4) and the cached cloned-voice audio (voice/<hash>.mp3).
+# Free tier: 10 GB storage, no egress fees. Create it once: wrangler r2 bucket create pitch-lab-clips
+[[r2_buckets]]
+binding = "PL_CLIPS"
+bucket_name = "pitch-lab-clips"
+
 # The alarm email for a stuck founder profile (functions/api/pitch/lead-stuck.js): the Worker that
 # owns the Cloudflare send_email binding (join-west-peek-main/workers/forms-mailer). Pages Functions
 # cannot hold send_email themselves. Needs the Pages secret FORMS_MAILER_SECRET.

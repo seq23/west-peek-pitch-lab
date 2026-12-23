@@ -1,3 +1,6 @@
+import { mountCallWindow } from './callWindow.mjs';
+import { setupPip } from './scooterPip.mjs';
+
 const body = document.body;
 
 function setupMobileNavigation() {
@@ -14,29 +17,35 @@ function setupMobileNavigation() {
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { close(); toggle.focus(); } });
 }
 
-function setupScooterStage() {
+// Each moment plays once per session, so walking back to the lobby does not make him say hello again.
+const PLAYED_KEY = 'west-peek-pitch-lab.call-played.v1';
+const readPlayed = () => { try { return JSON.parse(sessionStorage.getItem(PLAYED_KEY) || '[]'); } catch { return []; } };
+
+// One moment: the server says whether Scooter's own clip, the cloned-voice line or nothing is ready.
+// Nothing ready: he just keeps listening and the written line stays on the page. No paid call is made here.
+async function playMoment(win, kind, { force = false } = {}) {
+  if (!win || !kind) return 'none';
+  if (!force && readPlayed().includes(kind)) return 'skipped';
+  try {
+    const response = await fetch(`/api/call/moment/${kind}`, { headers: { accept: 'application/json' } });
+    const found = response.ok ? await response.json() : { route: 'none' };
+    let result = 'failed';
+    if (found.route === 'recorded' && found.clipUrl) result = await win.play({ kind, clipUrl: found.clipUrl });
+    else if (found.route === 'voice-loop' && found.audioUrl) result = await win.play({ kind, audio: found.audioUrl });
+    if (result === 'playing') { try { sessionStorage.setItem(PLAYED_KEY, JSON.stringify([...new Set([...readPlayed(), kind])])); } catch { /* private mode */ } }
+    return result;
+  } catch { return 'failed'; }
+}
+
+// The minimized call is a small square that follows the reader; "Greet me" plays the welcome and walks the first steps.
+function setupScooter() {
   const stage = document.querySelector('[data-scooter-stage]');
-  const toggle = document.querySelector('[data-scooter-stage-toggle]');
-  if (!stage || !toggle) return;
-  // Compact or expanded changes only on a tap, never on scroll: a size change while scrolling shifts the
-  // whole page under the reader. Phones start compact (CSS), tablet and desktop start expanded.
-  const phone = window.matchMedia('(max-width: 720px)');
-  let choice = null; // null = the default for this screen, else true (compact) or false (expanded)
-  const apply = () => {
-    const compact = choice === null ? phone.matches : choice;
-    stage.classList.toggle('is-compact', compact && !phone.matches);
-    stage.classList.toggle('is-expanded', !compact && phone.matches);
-    toggle.setAttribute('aria-expanded', String(!compact));
-    toggle.textContent = compact ? 'Expand Scooter' : 'Minimize Scooter';
-  };
-  toggle.addEventListener('click', () => {
-    const compact = choice === null ? phone.matches : choice;
-    choice = !compact;
-    apply();
-  });
-  phone.addEventListener('change', apply);
-  stage.classList.add('is-live');
-  apply();
+  const win = mountCallWindow();
+  if (!stage || !win) return;
+  const play = (kind, options) => playMoment(win, kind, options);
+  setupPip({ stage, phone: window.matchMedia('(max-width: 720px)'), win, playMoment: play });
+  const kind = win.root.dataset.callMomentName;
+  if (kind) play(kind);
 }
 
 function focusableWithin(element) {
@@ -98,5 +107,5 @@ document.addEventListener('pitchlab:draft-visibility', (event) => {
 document.addEventListener('pitchlab:draft-updated', mirrorDraftToSheet);
 
 setupMobileNavigation();
-setupScooterStage();
+setupScooter();
 setupDraftSheet();

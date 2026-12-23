@@ -4,6 +4,7 @@
 //   over the hourly / daily limit -> 429; the valid anonymous flow passes; a repeat render is cached.
 import assert from 'node:assert/strict';
 import { PITCH_QUESTIONS } from '../../src/runtime/pitchQuestions.mjs';
+import { fakeBucket } from '../helpers/fakeR2.mjs';
 import { resetMemoryStore } from '../../src/server/security/paidEndpointGuard.mjs';
 import * as session from '../../functions/api/session.js';
 import * as storyCard from '../../functions/api/pitch/story-card.js';
@@ -13,7 +14,9 @@ import * as avatar from '../../functions/api/avatar/render.js';
 import * as voiceStatus from '../../functions/api/voice/status.js';
 
 const answers = Object.fromEntries(PITCH_QUESTIONS.map((q) => [q.id, `${q.label} This founder answer is specific enough for validation and includes useful detail for story coaching.`]));
+const bucket = fakeBucket();
 const env = {
+  PL_CLIPS: bucket,
   PITCH_LAB_RENDER_SIGNING_SECRET: 's'.repeat(64),
   PITCH_LAB_ADMIN_TOKEN: 'a'.repeat(64),
   TURNSTILE_SECRET_KEY: 'turnstile-secret',
@@ -90,10 +93,12 @@ const spoken = await call(voice, req('/api/voice/render', { who: founder, token,
 assert.equal(spoken.status, 200, 'voice renders the server-generated script');
 assert.equal(calls.fish, 1);
 const again = await call(voice, req('/api/voice/render', { who: founder, token, body: { scriptId } }));
-assert.equal(again.status, 200); assert.equal(again.body.cached, true, 'repeat render is served from cache');
+assert.equal(again.status, 200); assert.equal(again.body.cached, true, 'repeat render is served from the R2 cache'); assert.match(again.body.audioUrl, /^\/api\/voice\/audio\//);
 assert.equal(calls.fish, 1, 'a cached repeat costs nothing');
-assert.equal((await call(avatar, req('/api/avatar/render', { who: founder, token, body: { scriptId } }))).status, 202, 'avatar queues the server-generated script');
-assert.equal(calls.did, 1);
+const avatarReply = await call(avatar, req('/api/avatar/render', { who: founder, token, body: { scriptId } }));
+assert.equal(avatarReply.status, 200, 'avatar answers with the free route');
+assert.equal(avatarReply.body.route, 'voice-still', 'no recorded clip yet: Scooter\'s cloned voice over his photo');
+assert.equal(calls.did, 0, 'paid video (D-ID) is never called by default');
 
 // Another visitor cannot borrow this visitor's script.
 const other = visitor();

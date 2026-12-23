@@ -68,17 +68,17 @@ test.describe('MVP v1 live media proof — headed when requested', () => {
       moment: 'final_summary',
       text: 'Here is what I am hearing. The customer is clear, but the proof needs to get sharper before you share. Add one concrete traction point so the story is easier to believe.'
     });
-    expect([202, 400, 429, 503]).toContain(avatarRender.response.status());
+    expect([200, 202, 400, 429, 503]).toContain(avatarRender.response.status());
 
     if (live) {
       expect(voice.configured, `Live proof requires ElevenLabs voice configured. Status: ${JSON.stringify(voice)}`).toBeTruthy();
       expect(voiceRender.response.status(), `Live proof requires a real voice render. Body: ${JSON.stringify(voiceRender.json)}`).toBe(200);
       expect(voiceRender.json.voiceReady).toBe(true);
-      expect(String(voiceRender.json.audioBase64 || '').length).toBeGreaterThan(1000);
+      expect(String(voiceRender.json.audioBase64 || voiceRender.json.audioUrl || '').length).toBeGreaterThan(40);
 
       expect(avatar.configured, `Live proof requires a configured/proven avatar provider. Status: ${JSON.stringify(avatar)}`).toBeTruthy();
-      expect(avatarRender.response.status(), `Live proof requires the avatar provider to queue or return a real render contract. Body: ${JSON.stringify(avatarRender.json)}`).toBe(202);
-      expect(avatarRender.json.status).toMatch(/avatar_render_queued|avatar_ready/);
+      expect([200, 202], `Live proof requires a free route (200) or a queued render (202). Body: ${JSON.stringify(avatarRender.json)}`).toContain(avatarRender.response.status());
+      expect(avatarRender.json.status).toMatch(/avatar_render_queued|avatar_ready|avatar_use_voice|avatar_clip_ready/);
     } else {
       expect(JSON.stringify(voiceRender.json) + JSON.stringify(avatarRender.json)).not.toMatch(/fake.*success|avatarReady":true.*unavailable|voiceReady":true.*unavailable/i);
     }

@@ -1,0 +1,65 @@
+name: Talking Scooter walk
+
+# Customer-journey walk of "Scooter talks through your summary": real Chromium and WebKit, phone (390,
+# 320), tablet (820) and desktop (1440), light and dark. Paid providers are never called: their routes
+# are answered inside tests/e2e/talking-scooter-walk.spec.mjs and the audio is a generated tone.
+# Call window (her ruling 23 Dec 2026): the walk visits the lobby, the story card and the share step and
+# asserts the 16:9 frame and the neutral "AI Scooter · video call" label (no live dot, no timer) on all three, a video at welcome, verdict and goodbye
+# only, the LISTEN loop between them, no black frame, a crossfade of 150 ms or less, and chat text throughout.
+# Fails on any console error, page error, failed request, broken image, layout shift above 0.1,
+# scroll jump above 24 px, covering layer or footer link under 44 px. Uploads one screenshot per scroll
+# step (the filmstrip), the Playwright videos and a report of what was proven live versus mocked.
+
+on:
+  pull_request:
+    paths:
+      - 'tests/e2e/talking-scooter-walk.spec.mjs'
+      - '.github/workflows/talking-walk.yml'
+      - 'src/runtime/talkingScooter.mjs'
+      - 'src/runtime/aiStoryCardClient.mjs'
+      - 'src/runtime/callWindow.mjs'
+      - 'src/runtime/scooterPip.mjs'
+      - 'tests/e2e/scooter-pip.spec.mjs'
+      - 'src/runtime/sessionExperience.mjs'
+      - 'src/styles.css'
+      - 'src/ui/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  walk:
+    name: talking Scooter walk (browser)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: ffmpeg (the walk makes its stub loops and clip with it; not on this runner image)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Walk the journey
+        run: npx playwright test tests/e2e/talking-scooter-walk.spec.mjs --project=desktop-chromium --workers=2
+        env:
+          CI: 'true'
+          PLAYWRIGHT_SKIP_WEBSERVER: 'false'
+          PLAYWRIGHT_BASE_URL: 'http://127.0.0.1:4173'
+      - name: Walk the minimized tile (square, face, 44 px controls, follows the scroll, clear of the heading and button, Greet, drag)
+        if: ${{ !cancelled() }}
+        run: npx playwright test tests/e2e/scooter-pip.spec.mjs --project=desktop-chromium --workers=2
+        env:
+          CI: 'true'
+          PLAYWRIGHT_SKIP_WEBSERVER: 'false'
+          PLAYWRIGHT_BASE_URL: 'http://127.0.0.1:4173'
+      - name: Upload the filmstrip, videos and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: talking-walk
+          path: test-results/talking-walk
+          retention-days: 7

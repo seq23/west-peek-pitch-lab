@@ -1,4 +1,5 @@
 import { generatePitchStoryCard } from '../../../src/server/ai/aiService.mjs';
+import { clipTagsForSignals } from '../../../src/server/avatar/recordedClips.mjs';
 import { guardPaidRequest, consumeLimits, storeSessionScript, jsonResponse } from '../../../src/server/security/paidEndpointGuard.mjs';
 
 // Paid LLM call: session token + Turnstile + per-visitor and daily limits (paidEndpointGuard.mjs).
@@ -10,7 +11,7 @@ export async function onRequestPost(context) {
   const result = await generatePitchStoryCard({ env: context.env, answers: guard.body.answers, fetchImpl: fetch });
   const script = result.body?.finalScooterSummary?.script;
   if (result.ok && script) {
-    result.body.finalScooterSummary.scriptId = await storeSessionScript({ env: context.env, sid: guard.sid, moment: 'final_summary', text: script });
+    result.body.finalScooterSummary.scriptId = await storeSessionScript({ env: context.env, sid: guard.sid, moment: 'final_summary', text: script, clipTags: clipTagsForSignals(result.body.storyStrengthSignals) });
   }
   return jsonResponse(result.body, result.httpStatus);
 }

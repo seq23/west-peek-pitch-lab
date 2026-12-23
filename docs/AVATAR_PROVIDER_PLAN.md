@@ -81,7 +81,8 @@ Required env-controlled guardrails:
 
 - `COST_GUARD_ENABLED=true`
 - `VOICE_DAILY_MAX_RENDERS=50`
-- `AVATAR_DAILY_MAX_RENDERS=5`
+- `AVATAR_DAILY_MAX_RENDERS=3` (paid video only; the free routes below have no ceiling)
+- `AVATAR_PAID_VIDEO_ENABLED=false` by default: D-ID and HeyGen are not even listed unless this is `true` AND `AVATAR_DYNAMIC_GENERATION_ENABLED=true`, and they speak only a supplied Scooter-voice `audioUrl`
 - `AVATAR_MONTHLY_MAX_RENDERS=50`
 - `AVATAR_DYNAMIC_GENERATION_ENABLED=false` by default
 - `AVATAR_RENDER_FINAL_SUMMARY_ONLY=true` if dynamic video is enabled
@@ -150,3 +151,26 @@ V1 must not require:
 - deck upload;
 - paid email provider;
 - unlimited paid video generation.
+
+## Cheap talking route (23 Dec 2026)
+
+Order of the reply a founder sees: (1) a clip Scooter recorded, from the `PL_CLIPS` R2 bucket by tag (`/api/avatar/clip/<tag>`); (2) his cloned Fish voice, cached in R2 by sha256(voiceId|text) so a repeat costs nothing, with ElevenLabs only if Fish fails, played over his still photo with a canvas jaw driven by the live audio amplitude (`src/runtime/talkingScooter.mjs`); (3) the written feedback plus one plain line that his voice is unavailable. Never a stock or default voice. Cost as built: Fish about $0.0045 a reply, ElevenLabs fallback about $0.012, R2 hit or recorded clip $0, paid video off.
+
+### The call window: video only at three moments (her ruling, 23 Dec 2026)
+
+"Realistic video that plays at certain intervals in the journey ... the rest is chatting and delivery via text ... it needs to feel like a real video call even if it's only video for certain parts."
+
+- **Frame on all session**: a rounded 16:9 call window (name, live dot, timer, speaking ring) is on every page that has the stage. Between moments he sits on a silent LISTEN loop.
+- **Video plays at three moments only**: welcome (the lobby), verdict (after the story card is written), goodbye (the share step). Each moment resolves, in order, to his own recorded clip for that slot (`/api/call/moment/<welcome|goodbye>`, from the 12 slots asked of Scooter), else the generated TALK loop with the cached Fish line, else he keeps listening. Everything else is chat text. There is no per-reply video.
+- **The loops** (`/api/avatar/loop/listen.{mp4,webm}`, `talk.{mp4,webm}`, `poster.jpg`, R2 `pitch-lab-clips/loops/`) are made once, free, from his approved still by `.github/workflows/avatar-loops.yml` (LivePortrait on GitHub Actions CPU, pinned commit `9b294b3d0536135442ea73cb01e6cb3ca7029dd3`). Each file is kept under 1,500,000 bytes. The TALK loop is a generic head-and-face loop, not lip-synced to the Fish audio; the speaking ring, not the mouth, shows that he is talking. The old canvas jaw warp stays only as the fallback when no loop loaded.
+- **Costs**: loops $0 (CI minutes on a public repo); moments resolve to R2 hits or recorded clips ($0); a new verdict line is one Fish render.
+
+#### Licence notes (internal use; written down on purpose)
+
+| Part | Licence | What it means here |
+|---|---|---|
+| LivePortrait code (KwaiVGI) | MIT | Fine for any use. |
+| LivePortrait weights (`KlingTeam/LivePortrait` on Hugging Face) | card says `license: mit` and states no other terms | Fine; the card is silent on the face-detector files below. |
+| InsightFace face-detection models (`buffalo_l`, used by LivePortrait to find the face) | Non-commercial research use only, per the InsightFace project | Pitch Lab is West Peek's own, free, internal practice tool. Her ruling: internal use, so a non-commercial licence is acceptable. **If Pitch Lab is ever sold or put behind a paid plan, remake the loops with a commercial-clean detector (or drop the generated loops and use only his recorded clips) first.** The loops are made once and the models are never shipped to visitors. |
+| Fish Audio `s3-pro-free` (free model) | Free tier with fair-use / prototyping terms; commercial rights not confirmed | Used only for the one proof render on preview. The live default stays `s2-pro` (paid, needs credit on the Fish account). Her call before switching production to the free model. |
+| His voice and still | His own, already consented (her ruling 23 Dec 2026: "he already consented this is for us its internal") | No consent step is built. |
