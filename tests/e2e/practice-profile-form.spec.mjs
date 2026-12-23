@@ -1,0 +1,70 @@
+// The founder-profile form on /practice/, loaded from the BUILT site in a real browser (CI job
+// "practice profile form"). Why it exists: on 22 Dec 2026 (20:28 to 22:25 CT) a missing
+// `prepareLeadSession` import made the page script throw while it drew the form, the submit handler was
+// never attached, and the browser fell back to a native GET that put the founder's name and email in
+// the URL. Every contract test passed because none of them loaded the page in a browser.
+//
+// This spec fails on: any uncaught page error (a missing import is a ReferenceError or a failed module
+// load), any console error, a form submit that is not a POST to /api/pitch/profile-capture, and ANY
+// request or navigation whose URL carries the founder's name or email. The network is stubbed:
+// /api/session, Turnstile and /api/pitch/profile-capture are answered here, nothing is written anywhere.
+// Docs: https://playwright.dev/docs/api/class-page (pageerror, console, route, waitForRequest).
+import { test, expect } from '@playwright/test';
+
+const FOUNDER = { name: 'TEST Founder', email: 'test-founder@example.com', company: 'TEST Co' };
+const TURNSTILE_STUB = `window.turnstile = { render(host, opts) { setTimeout(() => opts.callback('test-turnstile-token'), 0); return 'w1'; }, reset() { setTimeout(() => {}, 0); }, getResponse() { return 'test-turnstile-token'; } };`;
+
+test('the profile form POSTs to the capture route with no page errors and nothing personal in any URL', async ({ page }) => {
+  const pageErrors = [];
+  const consoleErrors = [];
+  const allRequests = [];
+  const navigations = [];
+  const captured = [];
+  page.on('pageerror', (error) => pageErrors.push(String(error?.message || error)));
+  page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+  page.on('request', (request) => allRequests.push({ method: request.method(), url: request.url() }));
+  page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) navigations.push(frame.url()); });
+
+  await page.route('**/api/session', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'session_ready', sessionToken: 'test-session-token', expiresAt: new Date(Date.now() + 3600_000).toISOString(), turnstileSiteKey: 'test-site-key' }) }));
+  await page.route('https://challenges.cloudflare.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: TURNSTILE_STUB }));
+  await page.route('**/api/pitch/profile-capture', (route) => {
+    const request = route.request();
+    captured.push({ method: request.method(), url: request.url(), session: request.headers()['x-pitch-lab-session'], body: request.postData() });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, intake_id: 'i-test', profile_id: 'p-test', review_status: 'lead_captured', database_write_status: 'stored' }) });
+  });
+  // Any other API call is a surprise: fail loudly instead of reaching a real or static-preview 503.
+  await page.route('**/api/**', (route) => {
+    const url = route.request().url();
+    if (/\/api\/(session|pitch\/profile-capture)$/.test(new URL(url).pathname)) return route.fallback();
+    return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ ok: false, unexpected: url }) });
+  });
+
+  await page.goto('/practice/');
+  await expect(page.locator('[data-profile-form]')).toBeVisible();
+  await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
+  await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
+  await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
+
+  const posted = page.waitForRequest((request) => new URL(request.url()).pathname === '/api/pitch/profile-capture', { timeout: 15_000 });
+  await page.getByRole('button', { name: /Continue to your first question/i }).click();
+  const request = await posted;
+
+  expect(request.method(), 'the form submit must be a POST, never a GET navigation').toBe('POST');
+  expect(captured).toHaveLength(1);
+  expect(captured[0].session, 'the signed session header is sent').toBe('test-session-token');
+  const body = JSON.parse(captured[0].body);
+  expect(body.founder).toMatchObject({ name: FOUNDER.name, email: FOUNDER.email, companyName: FOUNDER.company });
+  expect(body.turnstileToken).toBe('test-turnstile-token');
+  expect(String(body.submissionId || '')).toMatch(/^[A-Za-z0-9_-]{16,}$/);
+
+  // The page moved on to the saved status, so the app really ran after the submit.
+  await expect(page.locator('[data-profile-sync-status]')).toContainText(/Profile saved to West Peek|We received your details/i);
+
+  const leaked = (text) => /test-founder|TEST(\+|%20|\s)Founder|TEST(\+|%20|\s)Co\b/i.test(decodeURIComponent(text.replace(/\+/g, '%20')));
+  expect(allRequests.filter((r) => leaked(r.url)), 'no request URL carries the founder name, email or company').toEqual([]);
+  expect(navigations.filter((u) => leaked(u) || new URL(u).search), 'the page never navigated to a URL with a query string').toEqual([]);
+  expect(new URL(page.url()).search).toBe('');
+  expect(allRequests.filter((r) => r.method === 'GET' && /api\/pitch\/profile-capture/.test(r.url))).toEqual([]);
+  expect(pageErrors, 'no uncaught page errors (a missing import shows here)').toEqual([]);
+  expect(consoleErrors, 'no console errors (a failed module import shows here)').toEqual([]);
+});
