@@ -20,7 +20,7 @@ import { safeCell } from '../network/siteFormIntakeClient.mjs';
 import { jsonResponse, verifySessionToken, readBody, store, clientIp } from './paidEndpointGuard.mjs';
 
 export const LEAD_ENDPOINTS = {
-  profile_capture: { maxBodyBytes: 16384, perHourIp: 6, perHourSession: 4 },
+  profile_capture: { maxBodyBytes: 16384, perHourIp: 6, perHourSession: 4, idempotent: true },
   share: { maxBodyBytes: 32768, perHourIp: 6, perHourSession: 3 }
 };
 const DAILY_CEILING_DEFAULT = 1000;
@@ -89,9 +89,58 @@ export async function guardLeadRequest({ request, env = {}, endpoint, fetchImpl 
   if (!(await verifyLeadTurnstile({ env, token: read.value.turnstileToken, request, fetchImpl }))) {
     return { ok: false, response: jsonResponse({ ok: false, error_code: 'CHALLENGE_FAILED', message: 'We could not confirm this browser. Please refresh the page and try again. Your answers are saved here.' }, 403) };
   }
+  // A repeat of a submission that already went through is answered from the stored result before any
+  // limit is counted: a founder retrying on bad Wi-Fi must not be rate-limited out of a save that worked.
+  const claimed = policy.idempotent ? await claimSubmission(env, endpoint, sanitizeSubmissionId(read.value.submissionId)) : { ok: true, claim: null };
+  if (!claimed.ok) return { ok: false, response: claimed.response };
   const limited = await countAgainstLimits(env, endpoint, session.sid, request, nowMs);
-  if (limited) return { ok: false, response: limited };
-  return { ok: true, body: read.value };
+  if (limited) { await settleSubmission(claimed.claim, { stored: false }); return { ok: false, response: limited }; }
+  return { ok: true, body: read.value, claim: claimed.claim };
+}
+
+
+// ---- one submission, one profile (idempotency key) ----------------------------------------------
+// The browser mints a random id per submission and sends it with every try (retry, second tap, next
+// visit). The first try claims it in the PITCH_LAB_LIMITS KV; a later try with the same id gets the
+// stored answer back and writes nothing. While the first try is still running a second one is told
+// 409 IN_PROGRESS (retryable), never run beside it. A try that stored nothing releases the claim so the
+// retry can run. KV is not atomic: the claim is written then read back, which narrows the race but
+// cannot close it; the sheet door also upserts by email, so a leaked duplicate costs a second review
+// row at worst, never a second contact.
+const SUBMISSION_ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
+export function sanitizeSubmissionId(value) { return typeof value === 'string' && SUBMISSION_ID_RE.test(value) ? value : ''; }
+const CLAIM_TTL = 120;
+const DONE_TTL = 7 * 86400;
+const claimKey = (endpoint, id) => `pl:lead:idem:${endpoint}:${id}`;
+const IN_PROGRESS = { ok: false, error_code: 'IN_PROGRESS', message: 'Your details are already being saved. This page will confirm in a moment.' };
+
+// { ok: true, claim } to go ahead, { ok: false, response } to answer straight away. Fails closed (503).
+export async function claimSubmission(env, endpoint, id) {
+  if (!id) return { ok: true, claim: null };
+  const kv = store(env);
+  const key = claimKey(endpoint, id);
+  try {
+    const seen = await kv.get(key);
+    if (seen && String(seen).startsWith('done:')) {
+      const saved = JSON.parse(String(seen).slice(5));
+      return { ok: false, response: jsonResponse({ ...saved.body, duplicate: true }, saved.status) };
+    }
+    if (seen) return { ok: false, response: jsonResponse(IN_PROGRESS, 409, { 'retry-after': '5' }) };
+    const nonce = `pending:${crypto.randomUUID()}`;
+    await kv.put(key, nonce, CLAIM_TTL);
+    if ((await kv.get(key)) !== nonce) return { ok: false, response: jsonResponse(IN_PROGRESS, 409, { 'retry-after': '5' }) };
+    return { ok: true, claim: { kv, key, nonce } };
+  } catch {
+    return { ok: false, response: jsonResponse({ ok: false, error_code: 'LIMITS_UNAVAILABLE', message: 'Submissions are paused for a moment. Your answers are saved here; please try again shortly.' }, 503) };
+  }
+}
+// Remember what was answered (stored: true) or let the claim go (stored: false) so a retry can run.
+export async function settleSubmission(claim, { stored, status, body }) {
+  if (!claim) return;
+  try {
+    if (stored) await claim.kv.put(claim.key, `done:${JSON.stringify({ status, body })}`, DONE_TTL);
+    else await claim.kv.delete(claim.key);
+  } catch (error) { console.error('lead idempotency claim not settled', JSON.stringify({ error: String(error).slice(0, 120) })); }
 }
 
 // ---- allow-lists ------------------------------------------------------------------------------
@@ -124,6 +173,7 @@ export function sanitizeProfileBody(body) {
       consentedAt: isoOrEmpty(c?.consentedAt),
       disclaimersAcknowledged: acks(c?.disclaimersAcknowledged, ACK_KEYS.profile)
     },
+    submissionId: sanitizeSubmissionId(body?.submissionId),
     aiPersona: 'AI Scooter'
   };
 }

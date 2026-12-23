@@ -19,7 +19,7 @@ function loadJson(key, fallback = {}) {
   } catch { return fallback; }
 }
 function saveJson(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
-import { syncProfileCapture, flushPendingProfileLead } from './profileLeadSync.mjs';
+import { syncProfileCapture, flushPendingProfileLead, describeCaptureStatus } from './profileLeadSync.mjs';
 function loadAnswers() { return loadJson(STORAGE_ANSWERS_KEY, {}); }
 function saveAnswers(answers) { saveJson(STORAGE_ANSWERS_KEY, answers); }
 function loadProfile() { return loadJson(STORAGE_PROFILE_KEY, {}); }
@@ -129,18 +129,26 @@ function renderProfileForm(root, onComplete) {
     const error = root.querySelector('[data-profile-error]');
     if (!profileComplete(profile)) { error.textContent = 'Name, a valid email, and company or project are required.'; error.hidden = false; return; }
     saveJson(STORAGE_PROFILE_KEY, profile);
-    const syncStatus = root.querySelector('[data-profile-sync-status]');
-    if (syncStatus) syncStatus.textContent = 'Saving your basic founder profile…';
-    syncProfileCapture(profile).then((status) => {
-      const activeStatus = document.querySelector('[data-profile-sync-status]');
-      if (!activeStatus) return;
-      activeStatus.dataset.profileSyncState = status.ok ? 'synced' : 'pending';
-      activeStatus.textContent = status.ok
-        ? 'Profile saved to West Peek Network OS. West Peek receives your pitch answers only if you choose to share.'
-        : `Profile saved in this browser. West Peek Network OS sync is pending (${status.errorCode || 'NETWORK_OS_UNAVAILABLE'}). You can continue; we will try again when you next open Pitch Lab.`;
-    });
     renderProfileGate(root, onComplete);
+    // The form is replaced by the summary above, so the sentence lives on the gate, where it is seen.
+    showProfileSyncStatus('saving', 'Saving your basic founder profile…');
+    syncProfileCapture(profile).then((status) => showProfileSyncStatus(status.ok ? 'synced' : (status.rejected ? 'rejected' : 'pending'), describeCaptureStatus(status)));
   });
+}
+
+function showProfileSyncStatus(state, text) {
+  let node = document.querySelector('[data-profile-sync-status]');
+  const gate = document.querySelector('[data-founder-profile-gate]');
+  if (!node && gate) {
+    node = document.createElement('p');
+    node.className = 'profile-privacy';
+    node.setAttribute('data-profile-sync-status', '');
+    node.setAttribute('role', 'status');
+    gate.appendChild(node);
+  }
+  if (!node) return;
+  node.dataset.profileSyncState = state;
+  node.textContent = text;
 }
 
 function hydrateDeckContext(onContinue) {
@@ -206,7 +214,7 @@ export function hydratePracticeFlow() {
   updateStoryPreview(answers);
   const beginQuestions = () => renderStep(root, { index: 0, answers });
   renderProfileGate(gate, () => hydrateDeckContext(beginQuestions));
-  flushPendingProfileLead().catch(() => { /* stays queued for the next visit */ });
+  flushPendingProfileLead().then((status) => { if (status) showProfileSyncStatus(status.ok ? 'synced' : (status.rejected ? 'rejected' : 'pending'), describeCaptureStatus(status)); }).catch(() => { /* stays queued for the next visit */ });
 }
 
 export function hydrateStoryCard() {

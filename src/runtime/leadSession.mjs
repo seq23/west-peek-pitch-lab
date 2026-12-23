@@ -128,3 +128,11 @@ export async function postLead(path, payload) {
   }
   return last;
 }
+
+// POST JSON with only the signed session (no challenge): used for the one-time "this lead is stuck"
+// report, which writes nothing. Returns the Response, or null when no session could be had.
+export async function postWithSession(path, payload) {
+  const current = await loadSession(false) || await loadSession(true);
+  if (!current) return null;
+  return fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-pitch-lab-session': current.sessionToken }, body: JSON.stringify(payload) });
+}
