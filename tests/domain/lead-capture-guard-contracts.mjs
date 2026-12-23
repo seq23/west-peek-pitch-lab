@@ -10,6 +10,8 @@ import { resetMemoryStore } from '../../src/server/security/paidEndpointGuard.mj
 import * as session from '../../functions/api/session.js';
 import * as profile from '../../functions/api/pitch/profile-capture.js';
 import * as share from '../../functions/api/pitch/share.js';
+import { sanitizeProfileBody, sanitizeShareBody } from '../../src/server/security/leadCaptureGuard.mjs';
+import { addFounderToNetworkSheet } from '../../src/server/network/siteFormIntakeClient.mjs';
 
 const SHEET_URL = 'https://network.example.test/api/intake/site-form';
 const QUEUE = 'https://network.example.test/api/intake/pitch-lab';
@@ -29,12 +31,13 @@ const env = {
 const upstream = { sheet: [], queue: [], turnstile: 0 };
 let queueReply = () => Response.json({ ok: true, intake_id: 'i1', profile_id: 'p1', review_status: 'lead_captured', database_write_status: 'stored', contact_created: false });
 let turnstileDown = false;
+let turnstileAcceptsAnything = false;
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
   if (u.includes('turnstile/v0/siteverify')) {
     upstream.turnstile += 1;
     if (turnstileDown) throw new Error('cloudflare unreachable');
-    return Response.json({ success: String(init.body).includes('response=good-human') });
+    return Response.json({ success: turnstileAcceptsAnything || String(init.body).includes('response=good-human') });
   }
   if (u === SHEET_URL) { upstream.sheet.push(JSON.parse(init.body)); return Response.json({ ok: true }); }
   if (u.startsWith(QUEUE)) { upstream.queue.push(JSON.parse(init.body)); return queueReply(); }
@@ -116,6 +119,13 @@ for (const [mod, path, build] of ENDPOINTS) {
     assert.equal(r.status, 403, `${path} ${label} must be 403, got ${r.status}`);
     assert.equal(writes(), before, `${path} ${label} must write nothing`);
   }
+  turnstileAcceptsAnything = true;
+  try {
+    const before = writes();
+    const r = await post(mod, path, build({ turnstileToken: undefined }), who, { token });
+    assert.equal(r.status, 403, `${path} a missing challenge token is refused without asking Cloudflare`);
+    assert.equal(writes(), before);
+  } finally { turnstileAcceptsAnything = false; }
   turnstileDown = true;
   try {
     const before = writes();
@@ -133,15 +143,15 @@ for (const [mod, path, build] of ENDPOINTS) {
   assert.equal(last.status, 429, 'the 4th share from one session in an hour is limited');
   assert.equal(last.body.error_code, 'RATE_LIMITED');
 }
-{
+for (const [mod, path, build] of ENDPOINTS) {
   const who = visitor(); const before = writes(); let status = 0;
   for (let i = 0; i < 8; i += 1) {
     const token = await newToken(who); // a bot minting a fresh session each time keeps the same IP
-    status = (await post(profile, '/api/pitch/profile-capture', profileBody(), who, { token })).status;
+    status = (await post(mod, path, build(), who, { token })).status;
     if (status === 429) break;
   }
-  assert.equal(status, 429, 'one IP minting fresh sessions is still limited per IP');
-  assert.ok(writes() - before <= 6 * 2, 'no more than the per-IP limit reached the sheet');
+  assert.equal(status, 429, `${path}: one IP minting fresh sessions is still limited per IP`);
+  assert.ok(writes() - before <= 6 * 2, `${path}: no more than the per-IP limit reached the sheet`);
 }
 {
   resetMemoryStore();
@@ -197,6 +207,25 @@ for (const [mod, path, build] of ENDPOINTS) {
   for (const forbidden of ['admin', 'role', 'isAdmin', 'injected_key', 'extraField', 'secret', 'turnstileToken']) assert.ok(!JSON.stringify([queued, sheet]).includes(forbidden), `${forbidden} never reaches Network OS`);
   assert.ok(sheet.name.length <= 160 && sheet.company.length <= 180 && sheet.founder_website.length <= 241, 'sheet fields are capped');
   assert.equal(sheet.company, 'C'.repeat(180), 'company name now reaches the sheet row');
+}
+
+// 7b. The allow-lists and the sheet door enforce caps and text-safety on their own (not only through the handler).
+{
+  const longName = 'N'.repeat(900);
+  const p = sanitizeProfileBody({ founder: { name: longName, email: '=cmd@evil.example', companyName: '+SUM(1)' }, consent: {} });
+  assert.equal(p.founder.name.length, 160, 'sanitizer caps the name');
+  assert.equal(p.founder.email, '', 'an email starting with = + - is dropped');
+  assert.equal(p.founder.companyName, "'+SUM(1)", 'sanitizer makes a formula-looking company name text');
+  assert.equal(sanitizeShareBody({ storyCard: { oneLinePitch: 'P'.repeat(5000) } }).storyCard.oneLinePitch.length, 1200, 'sanitizer caps story fields');
+  const sent = [];
+  const fakeFetch = async (_u, init) => { sent.push(JSON.parse(init.body)); return Response.json({ ok: true }); };
+  const result = await addFounderToNetworkSheet({ founder: { name: '=HYPERLINK("http://x")', email: 'ok@example.com', company_name: 'C'.repeat(900), website: '@evil' }, form: 'pitch_lab_share', context: '-2+3' }, env, fakeFetch);
+  assert.equal(result, 'ok', 'sheet door accepts a valid row');
+  assert.equal(sent[0].name, '\'=HYPERLINK("http://x")', 'sheet door makes a leading = text');
+  assert.equal(sent[0].company.length, 180, 'sheet door caps the company');
+  assert.equal(sent[0].founder_website, "'@evil", 'sheet door makes a leading @ text');
+  assert.equal(sent[0].message, "'-2+3", 'sheet door makes a leading - text');
+  assert.equal(await addFounderToNetworkSheet({ founder: { email: '-1@example.com' }, form: 'pitch_lab_share' }, env, fakeFetch), 'invalid', 'sheet door refuses an email starting with -');
 }
 
 // 8. Formula injection: a leading = + - @ (or tab / CR) is stored as text.
