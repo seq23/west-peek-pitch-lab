@@ -81,6 +81,18 @@ for (const route of PHASE_2_ROUTES) {
 const redirectLines = PHASE_2_ROUTES.filter((route) => route !== '/').map((route) => `${route} ${route}/ 301`);
 fs.writeFileSync(path.join(dist, '_redirects'), redirectLines.join('\n') + '\n');
 
+// Scripts and styles keep the same file name across deploys, so a browser that kept them for
+// Pages' default 4 hours ran the old code against new pages after a fix shipped (seen 23 Dec 2026:
+// a returning visitor's /share still showed the removed intake codes). Make browsers check the
+// ETag every time; an unchanged file still comes back as a cheap 304.
+fs.writeFileSync(path.join(dist, '_headers'), [
+  '/assets/*.js',
+  '  Cache-Control: public, max-age=0, must-revalidate',
+  '/assets/*.css',
+  '  Cache-Control: public, max-age=0, must-revalidate',
+  ''
+].join('\n'));
+
 // robots.txt and sitemap.xml. Without these two files Pages answered /robots.txt
 // and /sitemap.xml with the SPA's index.html as text/html, so a crawler asking
 // for the crawl policy got a web page and there was no sitemap at all.
