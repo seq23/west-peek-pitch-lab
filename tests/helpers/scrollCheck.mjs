@@ -105,11 +105,16 @@ export async function scrollCheck(page, { name, outDir, shot = true }) {
   const footer = await page.evaluate((minPx) => {
     const links = [...document.querySelectorAll('.site-footer a[href]')].filter((a) => a.getBoundingClientRect().width > 0);
     const vh = window.innerHeight;
-    return links.map((a) => {
+    // A footer taller than the screen is fine: a person scrolls to each link. Bring each one
+    // into view (as far as the page allows), then check nothing fixed (the dock) sits on it.
+    const out = links.map((a) => {
+      a.scrollIntoView({ block: 'center', behavior: 'instant' });
       const r = a.getBoundingClientRect();
       const top = document.elementFromPoint(r.left + r.width / 2, Math.min(vh - 1, Math.max(0, r.top + r.height / 2)));
       return { text: a.textContent.trim().slice(0, 24), h: Math.round(r.height), reachable: r.bottom <= vh + 1 && r.top >= 0 && !!top && (a.contains(top) || top.contains(a)) };
     });
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+    return out;
   }, THRESHOLDS.footerTargetPx);
   const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
   for (const l of footer) {

@@ -94,4 +94,63 @@ const css = fs.readFileSync(new URL('../../src/styles.css', import.meta.url), 'u
 assert.match(css, /\.policy-provider-links a \{[^}]*min-height: 44px/, 'provider links are at least 44px tall');
 assert.match(css, /\.policy-contact a \{[^}]*min-height: 44px/, 'the contact email link is at least 44px tall');
 
+// 11. A primary button inside a black panel is visible: text 4.5:1 and fill/edge 3:1 against the panel (the walk found black
+//     "Start Step 1" on the black "Ready when you are" panel). Read from the real CSS cascade and the real markup, so a new dark
+//     panel holding a primary button fails here until it is fixed. The CSS has no dark colour scheme, so 320/390 px and light/dark
+//     are one palette; a rule inside @media that touches button colours would break that, and is refused below.
+const rootVars = Object.fromEntries([...css.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+const toRgb = (v) => {
+  v = String(v).trim().replace(/var\((--[\w-]+)\)/g, (_, n) => rootVars[n]);
+  let m = v.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (m) { const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1]; return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); }
+  m = v.match(/^rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/);
+  return m ? [+m[1], +m[2], +m[3]] : null;
+};
+const lum = (rgb) => { const [r, g, b] = rgb.map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+// Rules outside @media (with source order) and the @media rules (only to refuse colour overrides).
+const parseCss = (text, intoMedia) => { // one level of @media is enough for this stylesheet
+  const out = []; let i = 0;
+  while (i < text.length) {
+    const open = text.indexOf('{', i); if (open < 0) break;
+    const sel = text.slice(i, open).trim(); let depth = 1; let j = open + 1;
+    while (j < text.length && depth) { depth += text[j] === '{' ? 1 : text[j] === '}' ? -1 : 0; j++; }
+    const body = text.slice(open + 1, j - 1);
+    if (/^@media/.test(sel)) out.push(...parseCss(body, true)); else out.push({ sel, body, media: intoMedia });
+    i = j; }
+  return out; };
+const allRules = parseCss(css.replace(/\/\*[\s\S]*?\*\//g, ''), false).filter((r) => !r.sel.startsWith('@'));
+const flat = allRules.filter((r) => !r.media); const inMedia = allRules.filter((r) => r.media);
+const decl = (body, prop) => { const m = body.match(new RegExp(`(?:^|;|\\s)${prop}:\\s*([^;]+)`)); return m ? m[1].replace(/!important/, '').trim() : null; };
+const spec = (sel) => (sel.match(/\.[\w-]+|:[\w-]+/g) || []).length;
+const darkPanels = flat.filter((r) => /^\.[\w-]+$/.test(r.sel) && decl(r.body, 'background') && toRgb(decl(r.body, 'background')) && lum(toRgb(decl(r.body, 'background'))) < 0.05).map((r) => r.sel.slice(1));
+assert.ok(darkPanels.includes('final-cta') && darkPanels.includes('camera-room-shell'), `the dark panels are found from the CSS (found: ${darkPanels.join(', ')})`);
+// Every primary button / link-button with its ancestors' classes, from the rendered pages and the practice template.
+const tagScan = (html) => { const found = []; const stack = []; const VOID = /^(br|hr|img|input|meta|link|source)$/;
+  for (const m of html.matchAll(/<(\/?)([a-z][a-z0-9]*)([^>]*)>/gi)) {
+    const [, close, name, attrs] = m; if (close) { stack.pop(); continue; }
+    const classes = ((attrs.match(/class="([^"]*)"/) || [])[1] || '').split(/\s+/);
+    if (/^(a|button)$/i.test(name) && classes.includes('primary')) found.push({ classes, ancestors: stack.flatMap((t) => t.classes) });
+    if (!VOID.test(name) && !/\/\s*$/.test(attrs)) stack.push({ classes }); }
+  return found; };
+const primaryButtons = [...PHASE_2_ROUTES.flatMap((r) => tagScan(pages[r])), ...tagScan(practice)];
+const inDark = primaryButtons.filter((b) => b.ancestors.some((c) => darkPanels.includes(c)));
+assert.ok(inDark.some((b) => b.ancestors.includes('final-cta')) && inDark.some((b) => b.ancestors.includes('camera-room-shell')), 'the walk\'s two black panels with a primary button are both found in the markup');
+for (const b of inDark) {
+  const panelClass = b.ancestors.filter((c) => darkPanels.includes(c)).pop();
+  const panelBg = toRgb(decl(flat.find((r) => r.sel === `.${panelClass}`).body, 'background'));
+  // The cascade for a button with these classes inside that panel: matching selectors, highest specificity, then latest.
+  const matches = flat.map((r, i) => ({ ...r, i })).filter((r) => r.sel.split(',').some((one) => {
+    one = one.trim(); const parts = one.split(/\s+/); const own = parts.pop(); if (/:/.test(own)) return false;
+    const ownOk = own.split('.').filter(Boolean).every((c) => b.classes.includes(c));
+    return ownOk && parts.every((a) => b.ancestors.includes(a.replace(/^\./, ''))); }));
+  const win = (prop) => matches.filter((r) => decl(r.body, prop)).sort((x, y) => spec(x.sel) - spec(y.sel) || x.i - y.i).pop();
+  const fill = toRgb(decl(win('background').body, 'background')); const text = toRgb(decl(win('color').body, 'color'));
+  const edge = win('border-color') ? toRgb(decl(win('border-color').body, 'border-color')) : null;
+  assert.ok(ratio(text, fill) >= 4.5, `.${panelClass} primary button: text ${ratio(text, fill).toFixed(1)}:1 on its fill, needs 4.5`);
+  const shape = Math.max(ratio(fill, panelBg), edge ? ratio(edge, panelBg) : 0);
+  assert.ok(shape >= 3, `.${panelClass} primary button: fill/edge ${shape.toFixed(1)}:1 against the panel, needs 3 (black on black is 1:1)`);
+}
+for (const r of inMedia) assert.ok(!/(^|;|\s)(background|color|border-color):/.test(r.body) || !/\.(button|final-cta|camera-room-shell|site-footer|diagram-stage|primary)(?![\w-])/.test(r.sel), `no @media rule recolours a button or dark panel: ${r.sel}`);
+
 console.log('site walk fix contracts: ok');
