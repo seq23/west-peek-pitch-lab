@@ -6,7 +6,7 @@
 // Docs: https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollIntoView ,
 //       https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-padding (scrollIntoView honours the page's
 //       scroll-padding-top and the target's scroll-margin-top; here the padding is zeroed for the call so only the margin counts).
-// Reduced motion: behavior 'auto' follows the page CSS, which turns smooth scrolling off under
+// Reduced motion and animation: the call jumps (smooth scrolling is switched off for it), so there is nothing to respect or stall; the page CSS also turns smooth scrolling off under
 // prefers-reduced-motion (styles.css). Focus is taken with preventScroll, so there is never a second jump.
 
 const GAP_PX = 16; // breathing room under the dock, not a stand-in for its height
@@ -42,10 +42,15 @@ export function scrollStepHeadingIntoView(heading, doc = document) {
   // `offset` below the top in both; the scroll target is fixed when the call starts, so restoring it right after is safe.
   const root = doc.documentElement;
   const priorPadding = root.style.scrollPaddingTop;
+  const priorBehavior = root.style.scrollBehavior;
   root.style.scrollPaddingTop = '0px';
+  // A new step is a change of view, not a journey: jump (no smooth animation). WebKit stalled or dropped the animated
+  // scroll when the page changed height under it (CI 23 Dec 2026, phone-webkit: heading left 164px above the fold).
+  root.style.scrollBehavior = 'auto';
   heading.style.scrollMarginTop = `${offset}px`;
   heading.scrollIntoView({ block: 'start', behavior: 'auto' });
   root.style.scrollPaddingTop = priorPadding;
+  root.style.scrollBehavior = priorBehavior;
   return true;
 }
 
