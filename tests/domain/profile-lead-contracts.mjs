@@ -1,3 +1,4 @@
+import { profileFormHtml } from '../../src/runtime/profileFormMarkup.mjs';
 import assert from 'node:assert/strict';
 import { buildPitchLabProfileLeadPayload } from '../../src/server/network/profileLeadContract.mjs';
 import { buildPitchLabNetworkPayload } from '../../src/server/network/pitchLabHandoffContract.mjs';
@@ -95,7 +96,8 @@ for (const fn of ['prepareLeadSession', 'syncProfileCapture', 'flushPendingProfi
 
 // Her ruling 22 Dec 2026: the profile form is method="post", so if the page script ever fails to attach its submit
 // handler the browser still POSTs (founder details in the request body) and never falls back to a GET with them in the URL.
-assert.match(practiceFlowSource, /<form data-profile-form method="post"[^>]*>/, 'the profile form must declare method="post"');
+for (const scripted of [true, false]) assert.match(profileFormHtml({ scripted }), /<form data-profile-form method="post"[^>]*>/, 'the profile form must declare method="post"');
+assert.ok(practiceFlowSource.includes('profileFormHtml({'), 'the page script draws the same shared form');
 
 const registry = JSON.parse(readFileSync('config/env.registry.json', 'utf8'));
 const registeredKeys = new Set(registry.variables.map((item) => item.key));
@@ -109,8 +111,9 @@ for (const key of ['NETWORK_OS_PITCH_LAB_PACKET_ENDPOINT','NETWORK_OS_PITCH_LAB_
 console.log('profile lead contracts passed');
 
 // R-PRV-08 (privacy counsel, 12 Dec 2026): step 1 tells the founder, before they submit, that their details join the founder network and how to leave. Legal safety text, so pinned word for word.
-const flowSource = readFileSync(new URL('../../src/runtime/practiceFlow.mjs', import.meta.url), 'utf8');
-const networkNotice = "We add your name, email and company to the West Peek founder network so we can invite you to events and make introductions. Leave any time from any email or at Delete / Update My Info.";
-assert.ok(flowSource.includes(networkNotice), 'step 1 must carry the founder-network notice');
-assert.ok(flowSource.indexOf(networkNotice) < flowSource.indexOf('Continue to your first question'), 'the notice must sit above the submit button');
-assert.equal(flowSource.includes('Basic profile details create the session context'), false, 'the old line that hid the network add is gone');
+for (const flowSource of [profileFormHtml({ scripted: true }), profileFormHtml()]) {
+  const networkNotice = "We add your name, email and company to the West Peek founder network so we can invite you to events and make introductions. Leave any time from any email or at Delete / Update My Info.";
+  assert.ok(flowSource.includes(networkNotice), 'step 1 must carry the founder-network notice');
+  assert.ok(flowSource.indexOf(networkNotice) < flowSource.indexOf('Continue to your first question'), 'the notice must sit above the submit button');
+  assert.equal(flowSource.includes('Basic profile details create the session context'), false, 'the old line that hid the network add is gone');
+}

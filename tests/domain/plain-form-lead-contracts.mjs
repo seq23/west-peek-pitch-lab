@@ -1,0 +1,86 @@
+// Behaviour test for the no-script profile form (POST /practice/, functions/practice/index.js), driven
+// through the real handler with Network OS, the sheet door and the mailer stubbed.
+import assert from 'node:assert/strict';
+import { createPlainFormHarness, FOUNDER } from '../helpers/plainFormHarness.mjs';
+import { onRequestPost } from '../../functions/practice/index.js';
+import * as route from '../../functions/practice/index.js';
+
+const H = createPlainFormHarness();
+console.error = () => {}; // the refusals below log on purpose
+let n = 0;
+async function submit(fields = FOUNDER, { ip = `198.51.100.${(n += 1)}`, headers = {}, env = H.env } = {}) {
+  const request = new Request('https://pitch.example.test/practice/', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://pitch.example.test', 'sec-fetch-site': 'same-origin', 'cf-connecting-ip': ip, ...headers }, body: new URLSearchParams(fields).toString() });
+  const response = await onRequestPost({ request, env });
+  return { status: response.status, headers: response.headers, html: await response.text() };
+}
+const saved = (r) => r.html.includes('data-plain-form-result="received"');
+
+// 1. A real founder: stored in the queue and the sheet, plain page, never cached.
+let r = await submit();
+assert.equal(r.status, 200); assert.ok(saved(r)); assert.match(r.html, /We got it/);
+assert.equal(H.queue.length, 1); assert.equal(H.sheet.length, 1);
+assert.equal(H.queue[0].founder.email, FOUNDER.email); assert.equal(H.queue[0].consent.profile_capture_notice_shown, true);
+assert.equal(H.sheet[0].form, 'pitch_lab_profile'); assert.equal(H.sheet[0].company, FOUNDER.companyName);
+assert.equal(r.headers.get('cache-control'), 'no-store'); assert.ok(!/<script/i.test(r.html));
+// 2. A refresh of the same submission is answered from the record: nothing is written twice.
+r = await submit({ ...FOUNDER, email: FOUNDER.email.toUpperCase() });
+assert.ok(saved(r)); assert.equal(H.queue.length, 1); assert.equal(H.sheet.length, 1);
+
+// 3. Refusals write nothing and give the form back with what was typed (escaped).
+H.reset();
+r = await submit({ ...FOUNDER, leave_this_empty: 'x' });
+assert.equal(r.status, 400); assert.ok(!saved(r)); assert.ok(r.html.includes(`value="${FOUNDER.email}"`));
+r = await submit({ ...FOUNDER, email: 'nope', name: '"><script>alert(1)</script>' });
+assert.equal(r.status, 400); assert.ok(!/<script/i.test(r.html)); assert.match(r.html, /value="&quot;&gt;&lt;script/);
+for (const headers of [{ origin: 'https://evil.example' }, { 'sec-fetch-site': 'cross-site' }]) {
+  r = await submit(FOUNDER, { headers }); assert.equal(r.status, 403); assert.ok(!r.html.includes(FOUNDER.email));
+}
+r = await submit(FOUNDER, { headers: { 'content-type': 'text/plain' } }); assert.equal(r.status, 415);
+r = await submit({ ...FOUNDER, website: 'x'.repeat(9000) }); assert.equal(r.status, 413);
+assert.equal(H.writes(), 0); assert.equal(H.mail.length, 0, 'a caller mistake never alarms');
+
+// 4. Limits: 3 an hour per IP, 40 a day in all; the daily ceiling alarms once.
+for (let i = 0; i < 3; i += 1) assert.ok(saved(await submit({ ...FOUNDER, email: `ip${i}@example.com` }, { ip: '203.0.113.9' })));
+r = await submit({ ...FOUNDER, email: 'ip4@example.com' }, { ip: '203.0.113.9' });
+assert.equal(r.status, 429); assert.equal(H.mail.length, 0);
+for (let i = 3; i < 40; i += 1) assert.ok(saved(await submit({ ...FOUNDER, email: `day${i}@example.com` })), `row ${i + 1} of the day`);
+for (let i = 0; i < 2; i += 1) { r = await submit({ ...FOUNDER, email: `over${i}@example.com` }); assert.equal(r.status, 429); }
+assert.equal(H.queue.length, 40); assert.equal(H.mail.length, 2, 'one alarm, to the two developer inboxes');
+
+// 5. Our side down: honest 503, form kept, alarm without founder details, and a later retry works.
+H.reset(); H.state.down = true;
+r = await submit(); assert.equal(r.status, 503); assert.ok(!saved(r)); assert.ok(r.html.includes(`value="${FOUNDER.email}"`));
+assert.equal(H.mail.length, 2); assert.ok(!JSON.stringify(H.mail).includes(FOUNDER.email)); assert.ok(!JSON.stringify(H.mail).includes(FOUNDER.name));
+assert.match(H.mail[0].text, /Nothing retries by itself/);
+await submit(); assert.equal(H.mail.length, 2, 'the same stuck submission emails once');
+H.state.down = false;
+r = await submit(); assert.ok(saved(r)); assert.equal(H.queue.length, 1);
+// 6. Limit store missing: refused (fail closed), nothing written.
+H.reset();
+r = await submit({ ...FOUNDER, email: 'nokv@example.com' }, { env: { ...H.env, PITCH_LAB_LIMITS: undefined } });
+assert.equal(r.status, 503); assert.equal(H.writes(), 0);
+// 6a. A deploy with Network OS and the sheet switched off (the Cloudflare preview): nothing can be stored,
+// so the founder is told "not sent yet" (503) with their typing kept, never "We got it".
+H.reset();
+const { WP_NETWORK_OS_INTAKE_URL, WP_NETWORK_OS_INTAKE_SECRET, NETWORK_OS_HANDOFF_ENABLED, NETWORK_OS_PROFILE_CAPTURE_ENABLED, ...previewEnv } = H.env;
+r = await submit({ ...FOUNDER, email: 'preview@example.com' }, { env: previewEnv });
+assert.equal(r.status, 503); assert.ok(!saved(r), 'never "We got it" when nothing can be stored');
+assert.ok(r.html.includes('Your details were not sent yet.') && r.html.includes('value="preview@example.com"'));
+assert.equal(H.writes(), 0);
+// 6b. A browser that sends neither Origin nor Sec-Fetch-Site: only its Referer says where the form was.
+async function submitWithReferer(referer) {
+  const headers = { 'content-type': 'application/x-www-form-urlencoded', 'cf-connecting-ip': `203.0.113.${(n += 1)}` };
+  if (referer !== undefined) headers.referer = referer;
+  const response = await onRequestPost({ request: new Request('https://pitch.example.test/practice/', { method: 'POST', headers, body: new URLSearchParams({ ...FOUNDER, email: `ref${n}@example.com` }).toString() }), env: H.env });
+  return { status: response.status, html: await response.text() };
+}
+H.reset();
+r = await submitWithReferer('https://pitch.example.test/practice/'); assert.ok(saved(r), 'same-site Referer is accepted'); assert.equal(H.queue.length, 1);
+for (const bad of [undefined, 'https://evil.example/practice/', 'not a url', 'https://pitch.example.test.evil.example/practice/']) {
+  r = await submitWithReferer(bad); assert.equal(r.status, 403, `Referer ${bad} refused`);
+}
+assert.equal(H.queue.length, 1, 'nothing stored for a missing, foreign or malformed Referer');
+// 7. GET stays the static page: only POST is exported.
+assert.deepEqual(Object.keys(route), ['onRequestPost']);
+
+console.log('plain form lead contracts passed');

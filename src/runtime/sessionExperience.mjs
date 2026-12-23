@@ -36,6 +36,7 @@ function setupScooterStage() {
   });
   window.addEventListener('scroll', respondToScroll, { passive: true });
   window.addEventListener('resize', respondToScroll);
+  stage.classList.add('is-live');
   respondToScroll();
 }
 

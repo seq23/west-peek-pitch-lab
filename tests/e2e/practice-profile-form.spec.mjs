@@ -10,6 +10,8 @@
 // /api/session, Turnstile and /api/pitch/profile-capture are answered here, nothing is written anywhere.
 // Docs: https://playwright.dev/docs/api/class-page (pageerror, console, route, waitForRequest).
 import { test, expect } from '@playwright/test';
+import { createPlainFormHarness } from '../helpers/plainFormHarness.mjs';
+import { onRequestPost } from '../../functions/practice/index.js';
 
 const FOUNDER = { name: 'TEST Founder', email: 'test-founder@example.com', company: 'TEST Co' };
 const TURNSTILE_STUB = `window.turnstile = { render(host, opts) { setTimeout(() => opts.callback('test-turnstile-token'), 0); return 'w1'; }, reset() { setTimeout(() => {}, 0); }, getResponse() { return 'test-turnstile-token'; } };`;
@@ -95,3 +97,94 @@ test('with the page script dead, the native form submit is a POST and never puts
   const leaked = (text) => /test-founder|TEST(\+|%20|\s)Founder|TEST(\+|%20|\s)Co\b/i.test(decodeURIComponent(text.replace(/\+/g, '%20')));
   expect(requests.filter((r) => leaked(r.url)), 'no request URL carries the founder name, email or company').toEqual([]);
 });
+
+// No script at all. The static preview has no Functions, so the browser's own POST is handed to the real
+// handler (functions/practice/index.js) with Network OS stubbed, and its real page goes back to the browser.
+async function servePlainForm(page, harness) {
+  await page.route((url) => url.pathname === '/practice/', async (route) => {
+    const sent = route.request();
+    if (sent.method() !== 'POST') return route.fallback();
+    const headers = await sent.allHeaders();
+    const request = new Request(sent.url(), { method: 'POST', headers: { ...Object.fromEntries(Object.entries(headers).filter(([k]) => !k.startsWith(':'))), 'cf-connecting-ip': '198.51.100.7' }, body: sent.postData() });
+    const response = await onRequestPost({ request, env: harness.env });
+    return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+  });
+}
+// A real tap (touch) on the mobile project, a real click on desktop. Both wait for the control to be visible,
+// enabled, still and NOT covered by anything else, so a panel sitting over a field or the button fails here
+// within 10 s instead of passing. (Enter in the last box used to be pressed instead and hid exactly that.)
+const press = (locator) => (test.info().project.name.startsWith('mobile') ? locator.tap({ timeout: 10_000 }) : locator.click({ timeout: 10_000 }));
+const sendButton = (page) => page.getByRole('button', { name: /Continue to your first question/i });
+const send = (page) => press(sendButton(page));
+async function fillAndSend(page) {
+  const name = page.getByRole('textbox', { name: /^Name\b/i });
+  await press(name);
+  await name.fill(FOUNDER.name);
+  await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
+  await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
+  await send(page);
+}
+
+test.describe('with JavaScript off', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the profile form is on the page, reaches West Peek and says "We got it"', async ({ page }) => {
+    const harness = createPlainFormHarness();
+    await servePlainForm(page, harness);
+    await page.goto('/practice/');
+    await fillAndSend(page);
+    await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
+    expect(harness.queue).toHaveLength(1);
+    expect(harness.queue[0].founder).toMatchObject({ name: FOUNDER.name, email: FOUNDER.email, company_name: FOUNDER.company });
+    expect(harness.sheet).toHaveLength(1);
+    expect(new URL(page.url()).search).toBe('');
+  });
+
+  test('when West Peek cannot be reached the founder is told so, keeps the typed details and can resend', async ({ page }) => {
+    const harness = createPlainFormHarness();
+    harness.state.down = true;
+    await servePlainForm(page, harness);
+    await page.goto('/practice/');
+    await fillAndSend(page);
+    await expect(page.getByRole('heading', { name: 'Your details were not sent yet.' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /^Work email\b/i })).toHaveValue(FOUNDER.email);
+    harness.state.down = false;
+    await send(page);
+    await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
+    expect(harness.queue).toHaveLength(1);
+  });
+});
+
+test('when the page script file never loads, the form still reaches West Peek', async ({ page }) => {
+  const harness = createPlainFormHarness();
+  await servePlainForm(page, harness);
+  await page.route('**/assets/practice-flow.js', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: "throw new Error('dead script');" }));
+  await page.goto('/practice/');
+  await fillAndSend(page);
+  await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
+  expect(harness.queue).toHaveLength(1);
+});
+
+// The AI Scooter panel is 400+ px tall and was sticky over the form until the page script shrank it. With the
+// script off or dead it never shrinks, so on a small phone it sat on top of Name and the send button.
+for (const viewport of [{ width: 375, height: 560 }, { width: 390, height: 844 }]) {
+  for (const scriptMode of ['JavaScript off', 'page script dead']) {
+    test.describe(`small phone ${viewport.width} x ${viewport.height}, ${scriptMode}`, () => {
+      test.use({ viewport, hasTouch: true, javaScriptEnabled: scriptMode !== 'JavaScript off' });
+      test('Name and the send button can be tapped, and the form reaches West Peek', async ({ page }) => {
+        test.skip(!test.info().project.name.startsWith('mobile'), 'phone check, mobile project only');
+        const harness = createPlainFormHarness();
+        await servePlainForm(page, harness);
+        if (scriptMode !== 'JavaScript off') await page.route('**/assets/*.js', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: "throw new Error('dead script');" }));
+        await page.goto('/practice/');
+        await page.getByRole('textbox', { name: /^Name\b/i }).tap({ timeout: 10_000 });
+        await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
+        await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
+        await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
+        await sendButton(page).tap({ timeout: 10_000 });
+        await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
+        expect(harness.queue).toHaveLength(1);
+      });
+    });
+  }
+}

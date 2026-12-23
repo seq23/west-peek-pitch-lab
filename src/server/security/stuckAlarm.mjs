@@ -8,6 +8,8 @@
 //   2. Resend (EMAIL_API_KEY + EMAIL_FROM), the backup.
 // Nothing here ever reports "sent" unless a channel said ok.
 
+import { store } from './paidEndpointGuard.mjs';
+
 /** The developer's two inboxes (owner ruling 14 Dec 2026: her two developer addresses may be in repos). */
 export const DEVELOPER_ALARM_TO = Object.freeze(['seq.taylor@gmail.com', 'sequoia@westpeek.ventures']);
 export const STUCK_SUBJECT_PREFIX = '🔴 STUCK — NEEDS YOU:';
@@ -16,13 +18,17 @@ const MAILER_URL = 'https://forms-mailer.internal';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const clean = (v) => String(v ?? '').trim();
 
-export function stuckAlarmEmail({ submissionId, attempts, waitedHours, lastErrorCode }) {
+export function stuckAlarmEmail({ submissionId, attempts, waitedHours, lastErrorCode, plainForm = false }) {
   const id = clean(submissionId).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
   const tries = attempts === 1 ? '1 try' : `${Number(attempts) || 0} tries`;
   const waited = Number.isFinite(waitedHours) ? `${waitedHours} hour${waitedHours === 1 ? '' : 's'}` : 'an unknown time';
   const code = clean(lastErrorCode).replace(/[^A-Z0-9_]/g, '').slice(0, 40) || 'none reported';
   // A go-live or drill report carries an id starting TEST: the subject, banner and first line say so, so nobody mistakes it for a real stuck founder.
   const isTest = id.startsWith('TEST');
+  // The no-script form has nothing in the browser to retry with: only the founder pressing the button again.
+  const kept = plainForm
+    ? 'This came from the plain form (page script dead or JavaScript off). Nothing retries by itself: the founder was shown the form again with their details and asked to resend.'
+    : 'The founder still has the profile in their browser and it keeps trying.';
   const subject = `${isTest ? 'TEST — ' : ''}${STUCK_SUBJECT_PREFIX} a founder's Pitch Lab profile is not reaching West Peek`;
   const text = [
     ...(isTest ? ['THIS IS A TEST. Nothing is stuck and no founder is waiting.', ''] : []),
@@ -31,7 +37,7 @@ export function stuckAlarmEmail({ submissionId, attempts, waitedHours, lastError
     `Submission id: ${id}`,
     `Tries: ${tries}. Waited: ${waited}. Last error code: ${code}.`,
     '',
-    'The founder still has the profile in their browser and it keeps trying. Their name and email are not in this email on purpose.',
+    `${kept} Their name and email are not in this email on purpose.`,
     'Look at the Workers log line "pitch lab lead stuck" for the Pitch Lab Pages project, then the profile-capture route (the error code says which guard refused).'
   ].join('\n');
   const html = `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:640px">
@@ -41,7 +47,7 @@ ${isTest ? '<div style="background:#fff3cd;color:#5c4400;padding:10px 20px;font-
 <p style="font-size:17px;margin:0 0 12px;color:#b71c1c"><strong>A founder's Pitch Lab profile could not be sent to West Peek.</strong> It is waiting on you, the developer.</p>
 <p style="margin:0 0 8px"><strong>Submission id:</strong> ${esc(id)}</p>
 <p style="margin:0 0 8px"><strong>Tries:</strong> ${esc(tries)}. <strong>Waited:</strong> ${esc(waited)}. <strong>Last error code:</strong> ${esc(code)}.</p>
-<p style="margin:12px 0 0">The founder still has the profile in their browser and it keeps trying. Their name and email are not in this email on purpose. Look for the Workers log line <code>pitch lab lead stuck</code> on the Pitch Lab Pages project, then the profile-capture route.</p>
+<p style="margin:12px 0 0">${esc(kept)} Their name and email are not in this email on purpose. Look for the Workers log line <code>pitch lab lead stuck</code> on the Pitch Lab Pages project, then the profile-capture route.</p>
 </div></div>`;
   return { subject, text, html };
 }
@@ -93,4 +99,23 @@ export async function sendStuckAlarm(env, fields, fetchImpl = globalThis.fetch) 
     results.push({ ok: outcome === 'ok', detail: outcome === 'ok' ? 'ok' : outcome });
   }
   return { sent: results.some((r) => r.ok), configured: true, results };
+}
+
+// The alarm for the no-script form: one email per submission (or per day for the ceiling), and it shares
+// lead-stuck's hourly email cap. Never throws: the founder's page is answered either way.
+export const STUCK_MAIL_PER_HOUR = 4;
+export async function alarmPlainFormLead(env, { submissionId, lastErrorCode }) {
+  console.error('pitch lab lead stuck', JSON.stringify({ submission_id: submissionId, last_error_code: lastErrorCode, route: 'plain_form' }));
+  try {
+    const kv = store(env);
+    const seenKey = `pl:lead:stuck:${submissionId}`;
+    const mailKey = `pl:lead:stuck-mail:${Math.floor(Date.now() / 3600000)}`;
+    if (await kv.get(seenKey)) return;
+    const count = Number(await kv.get(mailKey)) || 0;
+    if (count >= STUCK_MAIL_PER_HOUR) { console.error('pitch lab lead stuck email held: hourly cap reached', JSON.stringify({ submission_id: submissionId })); return; }
+    await kv.put(mailKey, count + 1, 3600);
+    const mail = await sendStuckAlarm(env, { submissionId, attempts: 1, waitedHours: 0, lastErrorCode, plainForm: true });
+    if (mail.sent) await kv.put(seenKey, '1', 86400);
+    else console.error('pitch lab lead stuck email NOT sent', JSON.stringify({ submission_id: submissionId, configured: mail.configured, results: mail.results.map((r) => r.detail) }));
+  } catch (error) { console.error('pitch lab lead stuck email NOT sent', JSON.stringify({ submission_id: submissionId, error: String(error).slice(0, 120) })); }
 }
