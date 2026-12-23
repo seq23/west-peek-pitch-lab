@@ -74,15 +74,25 @@ export function setupPip({ stage, phone, win, playMoment }) {
     if (!isTile() || dragging || prefs.closed) return;
     const things = obstacles();
     const order = [prefs.corner, ...CORNERS.filter((c) => c !== prefs.corner), ...FALLBACK_SPOTS];
-    let best = prefs.corner; let bestCost = Infinity;
+    // The tile is laid out at the bottom right; any other corner is a transform. A moved top/left counts as a layout
+    // shift on a scroll (measured 0.2 to 0.66 in the scroll walk), a transform does not. Each candidate corner is
+    // measured by data-measure and put back before the browser paints, so nothing flickers.
+    visual.style.transform = 'none';
+    delete stage.dataset.measure;
+    const base = visual.getBoundingClientRect();
+    let best = prefs.corner; let bestCost = Infinity; let bestRect = base;
     for (const c of order) {
-      stage.dataset.corner = c;
+      stage.dataset.measure = c;
       const r = visual.getBoundingClientRect();
       const cost = things.reduce((sum, t) => sum + overlap(r, t), 0);
-      if (cost < bestCost) { best = c; bestCost = cost; }
+      if (cost < bestCost) { best = c; bestCost = cost; bestRect = r; }
       if (cost === 0) break;
     }
+    delete stage.dataset.measure;
+    visual.style.transform = '';
     stage.dataset.corner = best;
+    stage.style.setProperty('--pip-dx', `${Math.round(bestRect.left - base.left)}px`);
+    stage.style.setProperty('--pip-dy', `${Math.round(bestRect.top - base.top)}px`);
   }
   const schedule = () => { if (!frame) frame = requestAnimationFrame(place); };
   window.addEventListener('scroll', () => { schedule(); scheduleScan(); }, { passive: true });
@@ -145,7 +155,7 @@ export function setupPip({ stage, phone, win, playMoment }) {
     if (!dragging && Math.hypot(dx, dy) < 6) return;
     if (!dragging) { dragging = true; try { visual.setPointerCapture(event.pointerId); } catch { /* fine */ } visual.classList.add('is-dragging'); }
     const size = visual.offsetWidth;
-    visual.style.right = 'auto'; visual.style.bottom = 'auto';
+    visual.style.right = 'auto'; visual.style.bottom = 'auto'; visual.style.transform = 'none';
     visual.style.left = `${Math.max(0, Math.min(window.innerWidth - size, start.left + dx))}px`;
     visual.style.top = `${Math.max(0, Math.min(window.innerHeight - size, start.top + dy))}px`;
   });
@@ -155,7 +165,7 @@ export function setupPip({ stage, phone, win, playMoment }) {
     if (!wasDragging) return;
     const r = visual.getBoundingClientRect();
     const left = r.left + r.width / 2 < window.innerWidth / 2; const top = r.top + r.height / 2 < window.innerHeight / 2;
-    visual.style.left = visual.style.top = visual.style.right = visual.style.bottom = '';
+    visual.style.left = visual.style.top = visual.style.right = visual.style.bottom = visual.style.transform = '';
     visual.classList.remove('is-dragging');
     prefs.corner = `${top ? 't' : 'b'}${left ? 'l' : 'r'}`; save();
     stage.dataset.corner = prefs.corner;
