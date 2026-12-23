@@ -20,6 +20,7 @@ function loadJson(key, fallback = {}) {
 }
 function saveJson(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
 import { syncProfileCapture, flushPendingProfileLead, describeCaptureStatus } from './profileLeadSync.mjs';
+import { prepareLeadSession } from './leadSession.mjs';
 function loadAnswers() { return loadJson(STORAGE_ANSWERS_KEY, {}); }
 function saveAnswers(answers) { saveJson(STORAGE_ANSWERS_KEY, answers); }
 function loadProfile() { return loadJson(STORAGE_PROFILE_KEY, {}); }
