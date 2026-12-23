@@ -9,7 +9,7 @@ Pitch Lab uses three coordinated environment sources:
 
 1. `config/env.registry.json` — committed registry of every env var name, phase, scope, placeholder, and Cloudflare binding type.
 2. `.env.local` — local machine file generated from the registry with safe placeholders; never committed.
-3. `secrets/pitch-lab.env.vault.enc` — committed encrypted env vault that can persist the full env set without plaintext values.
+3. `secrets/pitch-lab.env.vault.enc` — LOCAL-ONLY encrypted env vault (gitignored, never committed since 23 Dec 2026) that can persist the full env set without plaintext values.
 
 The registry is the deterministic map. The encrypted vault is the persistent value carrier. `.env.local` is the local runtime file.
 

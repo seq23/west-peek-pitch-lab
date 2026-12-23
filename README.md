@@ -58,7 +58,7 @@ Phase 1 now includes a deterministic env contract:
 
 - `config/env.registry.json` lists every env var in the repo.
 - `.env.local` is generated locally with safe placeholders by `npm run env:create-local`.
-- `secrets/pitch-lab.env.vault.enc` is the committed encrypted vault for persistent env values.
+- `secrets/pitch-lab.env.vault.enc` is the encrypted env vault. It is LOCAL ONLY since 23 Dec 2026: gitignored, never committed (a public encrypted file can be password-guessed offline forever). The keys live in the owner's one vault (Boss OS `npm run -s vault:{status,set,run}`) and in Cloudflare Pages secrets; the encrypted copy is kept off the repo at `~/Work/pitch-lab-vault-backup/`. A fresh clone has no vault file; copy it to `secrets/` only on the owner machine. Rotating the keys inside it is tracked separately.
 - Cloudflare env sync starts as a dry-run plan: `npm run env:cloudflare:plan`.
 - Provider envs now include Gemini, ElevenLabs, HeyGen, MakeUGC fallback, cost guards, and Network OS handoff.
 

@@ -6,7 +6,7 @@ reports/
 .env.*
 !.env.example
 !.env.local.example
-!secrets/*.env.vault.enc
+secrets/*.env.vault.enc
 secrets/*.env.vault.json
 .env.vault.key
 .auth/

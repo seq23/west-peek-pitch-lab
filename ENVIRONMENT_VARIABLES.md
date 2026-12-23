@@ -15,7 +15,7 @@ The deterministic env system has three lanes:
 
 1. **Registry:** `config/env.registry.json` lists every env var the repo knows about.
 2. **Local machine:** `.env.local` is generated from the registry with safe placeholders by `npm run env:create-local`.
-3. **Encrypted vault:** `secrets/pitch-lab.env.vault.enc` persists the complete env set in encrypted form for deterministic recovery and future Cloudflare sync.
+3. **Encrypted vault (local only, never committed since 23 Dec 2026):** `secrets/pitch-lab.env.vault.enc` persists the complete env set in encrypted form for deterministic recovery and future Cloudflare sync.
 
 Detailed workflow lives in:
 
@@ -135,7 +135,7 @@ The repo includes:
 secrets/pitch-lab.env.vault.enc
 ```
 
-This file is allowed in the repo because it is encrypted.
+This file is NOT in the repo (since 23 Dec 2026): `.gitignore` excludes it and `npm run validate:env` fails if git tracks it. Encrypted is not enough once public, because the passphrase can be guessed offline forever. The keys live in the owner's one vault (Boss OS) and Cloudflare Pages secrets; the owner machine keeps the encrypted copy in `secrets/` and a backup at `~/Work/pitch-lab-vault-backup/`.
 
 Rules:
 
