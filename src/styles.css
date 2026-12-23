@@ -458,3 +458,7 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 @media (max-width: 720px) { .session-trust-note { align-items: flex-start; flex-direction: column; gap: 0.2rem; } }
 
 .story-card-stage { min-width: 0; }
+
+/* The story card is filled in from this browser after load. The panels under it wait (hidden, same place) until it has its final height, so nothing visible moves; a 3 s fallback shows them if the script never runs. */
+.story-review-layout:not(.is-ready) > :not(.story-card-stage) { visibility: hidden; animation: story-panels-fallback 0s linear 3s forwards; }
+@keyframes story-panels-fallback { to { visibility: visible; } }

@@ -222,10 +222,13 @@ export function hydratePracticeFlow() {
 export function hydrateStoryCard() {
   const root = document.querySelector('[data-story-card-root]');
   if (!root) return;
+  const layout = root.closest('.story-review-layout');
+  try {
   const answers = loadAnswers();
   const card = createLocalDraftStoryCard(answers);
   root.innerHTML = renderCardHtml(card);
   root.querySelector('[data-copy-local-card]')?.addEventListener('click', async () => { const copy = await copyTextToClipboard(formatStoryCardForClipboard(card, { title: 'Founder Story Card', storyStrengthSignals: card.storyStrengthSignals || [] })); const status = root.querySelector('[data-local-copy-status]'); if (status) status.textContent = copy.ok ? 'Copied.' : copy.reason; });
+  } finally { layout?.classList.add('is-ready'); } // panels below stay hidden until the card has its final height
 }
 
 function loadRehearsalTakes() { return loadJson(STORAGE_REHEARSAL_TAKES_KEY, { takes: [] }); }
