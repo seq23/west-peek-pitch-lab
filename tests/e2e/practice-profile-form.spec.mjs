@@ -133,14 +133,14 @@ async function fillAndSend(page) {
 test.describe('with JavaScript off', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('the profile form is on the page, reaches West Peek and says "We got it"', async ({ page }) => {
+  test('the profile form is on the page, reaches West Peek and says "You are on the founder network"', async ({ page }) => {
     const harness = createPlainFormHarness();
     await servePlainForm(page, harness);
     await page.goto('/practice/');
     await fillAndSend(page);
     await page.waitForLoadState('load');
     const shown = (await page.locator('h1, h2').allInnerTexts()).join(' | ');
-    await expect(page.getByRole('heading', { name: 'We got it.' }), `the page showed: ${shown}`).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'You are on the founder network.' }), `the page showed: ${shown}`).toBeVisible();
     expect(harness.queue).toHaveLength(1);
     expect(harness.queue[0].founder).toMatchObject({ name: FOUNDER.name, email: FOUNDER.email, company_name: FOUNDER.company });
     expect(harness.sheet).toHaveLength(1);
@@ -157,7 +157,7 @@ test.describe('with JavaScript off', () => {
     await expect(page.getByRole('textbox', { name: /^Work email\b/i })).toHaveValue(FOUNDER.email);
     harness.state.down = false;
     await send(page);
-    await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'You are on the founder network.' })).toBeVisible();
     expect(harness.queue).toHaveLength(1);
   });
 });
@@ -168,7 +168,7 @@ test('when the page script file never loads, the form still reaches West Peek', 
   await page.route('**/assets/practice-flow.js', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: "throw new Error('dead script');" }));
   await page.goto('/practice/');
   await fillAndSend(page);
-  await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'You are on the founder network.' })).toBeVisible();
   expect(harness.queue).toHaveLength(1);
 });
 
@@ -190,7 +190,7 @@ for (const viewport of [{ width: 375, height: 560 }, { width: 390, height: 844 }
         await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
         await optIn(page).check();
         await sendButton(page).tap({ timeout: 10_000 });
-        await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'You are on the founder network.' })).toBeVisible();
         expect(harness.queue).toHaveLength(1);
       });
     });
