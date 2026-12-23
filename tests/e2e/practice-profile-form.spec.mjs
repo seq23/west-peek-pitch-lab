@@ -212,7 +212,7 @@ test('the founder-network box starts unticked, and leaving it unticked sends not
   await expect(box, 'practice does not need the box').not.toHaveAttribute('required', /.*/);
   await expect(page.locator('body')).not.toContainText(/make introductions/i);
   await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
-  await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
+  await page.getByRole('textbox', { name: /^Email\b/i }).fill(FOUNDER.email);
   await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
   await send(page);
   await expect(page.locator('[data-profile-sync-status]')).toContainText(/Not on the West Peek founder network/i);
@@ -231,7 +231,7 @@ test.describe('with JavaScript off and the box unticked', () => {
     const name = page.getByRole('textbox', { name: /^Name\b/i });
     await press(name);
     await name.fill(FOUNDER.name);
-    await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
+    await page.getByRole('textbox', { name: /^Email\b/i }).fill(FOUNDER.email);
     await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
     await expect(optIn(page), 'the box is on screen and unticked').not.toBeChecked();
     await optIn(page).scrollIntoViewIfNeeded();
