@@ -184,8 +184,8 @@ for (const viewport of [{ width: 375, height: 560 }, { width: 390, height: 844 }
         await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
         await page.getByRole('textbox', { name: /^Email\b/i }).fill(FOUNDER.email);
         await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
-        { const info = await page.evaluate(`(async () => { ${"const out = []; const b = [...document.querySelectorAll('button')].find((x) => /Continue to your first/i.test(x.textContent)); const t0 = performance.now(); let last = ''; await new Promise((done) => { const f = () => { const r = b.getBoundingClientRect(); const k = [Math.round(r.top * 10) / 10, Math.round(r.height * 10) / 10, Math.round(scrollY * 10) / 10].join(','); if (k !== last) { out.push(Math.round(performance.now() - t0) + ':' + k); last = k; } if (performance.now() - t0 < 6000) requestAnimationFrame(f); else done(); }; f(); }); return { out: out.slice(0, 40), n: out.length, vh: innerHeight, dh: document.documentElement.scrollHeight, anims: document.getAnimations().length, stages: [...document.querySelectorAll('.scooter-stage')].map((s) => s.className + '|' + getComputedStyle(s).display) };"} })()`); // DEBUG-TEMP
-          throw new Error('DEBUGINFO ' + JSON.stringify(info)); } // DEBUG-TEMP
+        try { await sendButton(page).tap({ timeout: 5_000 }); } catch (e) { // DEBUG-TEMP
+          throw new Error('DEBUGINFO ' + String(e.message).replace(/\x1b\[[0-9;]*m/g, '').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 14).join(' // ')); } // DEBUG-TEMP
         await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
         expect(harness.queue).toHaveLength(1);
       });
