@@ -185,7 +185,7 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
     await page.goto('/practice');
     await expect(page.locator('body')).toContainText('Coaching room');
     await page.getByRole('textbox', { name: /^Name\b/i }).fill('Avery Founder');
-    await page.getByRole('textbox', { name: /^Work email\b/i }).fill('avery@example.com');
+    await page.getByRole('textbox', { name: /^Email\b/i }).fill('avery@example.com');
     await page.getByLabel('Company or project').fill('ExampleCo');
     await page.getByRole('button', { name: /Continue to your first question/i }).click();
     await page.getByRole('button', { name: /Continue without a deck/i }).click();
@@ -213,7 +213,7 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
     await expect(page.locator('body')).toContainText('Start your pitch-practice session');
     await expect(page.locator('body')).toContainText('Pitch answers are not shared at this step');
     await page.getByRole('textbox', { name: /^Name\b/i }).fill('Avery Founder');
-    await page.getByRole('textbox', { name: /^Work email\b/i }).fill('avery@example.com');
+    await page.getByRole('textbox', { name: /^Email\b/i }).fill('avery@example.com');
     await page.getByLabel('Company or project').fill('ExampleCo');
     await page.getByRole('button', { name: /Continue to your first question/i }).click();
 
@@ -324,7 +324,7 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
   test('share page blocks placeholder submission when no AI Pitch Story Card exists', async ({ page }) => {
     await page.goto('/share');
     await expect(page.locator('body')).toContainText('Start with your founder profile');
-    await expect(page.locator('body')).toContainText('West Peek receives your pitch answers and Founder Story Card only if you choose to share them');
+    await expect(page.locator('body')).toContainText('West Peek receives your name, email and company only if you tick the founder-network box, and your pitch answers and Founder Story Card only if you choose to share them');
     const shareStatus = await page.evaluate((key) => localStorage.getItem(key), STORAGE_SHARE_STATUS_KEY);
     expect(shareStatus).toBeNull();
     await expectNoForbiddenPromises(page);
@@ -373,12 +373,10 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
     await page.goto('/share');
     await page.getByLabel(/I consent to share/i).check();
     await page.getByRole('button', { name: /Share my Founder Story Card with West Peek/i }).click();
-    await expect(page.locator('[data-share-result]')).toContainText('Founder Story Card shared with West Peek for network review');
-    await expect(page.locator('[data-share-result]')).toContainText('Contact created: No');
+    await expect(page.locator('[data-share-result]')).toContainText('Your Founder Story Card is with West Peek');
 
-    await page.getByRole('link', { name: /Continue/i }).click();
-    await expect(page.locator('body')).toContainText('pending_network_review');
-    await expect(page.locator('body')).toContainText('Contact created automatically: No');
+    await page.getByRole('link', { name: /See what happens next/i }).click();
+    await expect(page.locator('body')).toContainText('Your Founder Story Card is with West Peek');
     await expectNoForbiddenPromises(page);
   });
 
@@ -400,7 +398,7 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
     await page.goto('/share');
     await page.getByLabel(/I consent to share/i).check();
     await page.getByRole('button', { name: /Share my Founder Story Card with West Peek/i }).click();
-    await expect(page.locator('[data-share-result]')).toContainText('Founder Story Card shared with West Peek for network review');
+    await expect(page.locator('[data-share-result]')).toContainText('Your Founder Story Card is with West Peek');
 
     expect(observedPayload).not.toBeNull();
     const shareStatus = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), STORAGE_SHARE_STATUS_KEY);
@@ -480,7 +478,7 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
     await page.getByLabel(/I consent to share my Founder Story Card/i).check();
     await expect(page.getByLabel(/Include my selected Practice Out Loud take/i)).toBeChecked();
     await page.getByRole('button', { name: /Share my Founder Story Card with West Peek/i }).click();
-    await expect(page.locator('[data-share-result]')).toContainText('Founder Story Card shared with West Peek for network review');
+    await expect(page.locator('[data-share-result]')).toContainText('Your Founder Story Card is with West Peek');
     expect(observedPayload).not.toBeNull();
     await expectNoForbiddenPromises(page);
   });
@@ -509,7 +507,7 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
     await page.goto('/share');
     await page.getByLabel(/I consent to share/i).check();
     await page.getByRole('button', { name: /Share my Founder Story Card with West Peek/i }).click();
-    await expect(page.locator('[data-share-result]')).toContainText('Founder Story Card shared with West Peek for network review');
+    await expect(page.locator('[data-share-result]')).toContainText('Your Founder Story Card is with West Peek');
     const shareStatus = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), STORAGE_SHARE_STATUS_KEY);
     expect(shareStatus.reviewStatus).toBe('pending_network_review');
     expect(shareStatus.contactCreated).toBe(false);
@@ -544,7 +542,7 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
     await expect(page.locator('body')).toContainText('Start your pitch-practice session');
     await expect(page.locator('body')).not.toContainText('Have a deck handy?');
     await page.getByRole('textbox', { name: /^Name\b/i }).fill('Avery Founder');
-    await page.getByRole('textbox', { name: /^Work email\b/i }).fill('avery@example.com');
+    await page.getByRole('textbox', { name: /^Email\b/i }).fill('avery@example.com');
     await page.getByLabel('Company or project').fill('ExampleCo');
     await page.getByRole('button', { name: /Continue to your first question/i }).click();
     await expect(page.locator('body')).toContainText('Have a deck handy?');
@@ -573,7 +571,7 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
     await page.getByLabel(/I consent to share my Founder Story Card/i).check();
     await page.getByRole('button', { name: /Share my Founder Story Card with West Peek/i }).click();
     expect(observedPayload).not.toBeNull();
-    await expect(page.locator('[data-share-result]')).toContainText('network review');
+    await expect(page.locator('[data-share-result]')).toContainText('review queue');
   });
 
 });

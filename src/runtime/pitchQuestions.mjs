@@ -126,3 +126,25 @@ export function validatePitchAnswers(answers) {
     errors
   };
 }
+
+// One count for the founder: the questions she must answer. The optional last one is never counted
+// in "Question n of N", so the header, the draft panel and the progress bar all say the same number.
+export function requiredQuestionTotal() {
+  return PITCH_QUESTIONS.filter((question) => question.required !== false).length;
+}
+
+export function questionCounterLabel(index) {
+  const question = PITCH_QUESTIONS[index];
+  if (!question) return '';
+  if (question.required === false) return 'Optional · one more thing';
+  const position = PITCH_QUESTIONS.slice(0, index + 1).filter((item) => item.required !== false).length;
+  return `Question ${position} of ${requiredQuestionTotal()}`;
+}
+
+export function answerReadiness(question, value, { isLast = false } = {}) {
+  const length = normalizeAnswer(value).length;
+  if (question.required === false && length === 0) return { state: 'optional', copy: 'Optional — skip this or add useful context.' };
+  if (length >= question.minLength) return { state: 'ready', copy: isLast ? 'Ready — create your card when you are.' : 'Ready for the next question.' };
+  if (length >= Math.max(1, Math.floor(question.minLength * 0.55))) return { state: 'almost', copy: 'Almost there — add one specific detail.' };
+  return { state: 'start', copy: 'Start rough. Specific beats polished.' };
+}

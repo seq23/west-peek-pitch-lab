@@ -49,7 +49,7 @@ The practice route must reveal one task at a time:
 4. live draft after the first meaningful answer;
 5. review continuation after required answers.
 
-The profile step contains Name, Work email, Company or project, and optional Website. Its one primary action is `Continue to your first question`.
+The profile step contains Name, Email, Company or project, and optional Website. Its one primary action is `Continue to your first question`.
 
 The deck step presents `Continue without a deck` as the default and `Add deck` as an optional secondary action.
 

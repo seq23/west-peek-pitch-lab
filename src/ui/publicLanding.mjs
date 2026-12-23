@@ -37,7 +37,7 @@ export function renderHomeLanding({ scooterStage, demo = null }) {
       </ol>
     </section>
     <section class="trust-strip" aria-label="Pitch Lab trust boundaries"><div class="trust-strip-label"><span class="eyebrow">Trust boundary</span></div>
-      <div><strong>Shared only if you choose</strong><span>West Peek receives your Founder Story Card only if you share it. The AI step uses outside AI services (see Privacy).</span></div>
+      <div><strong>Shared with West Peek only if you choose</strong><span>West Peek receives your name, email and company only if you tick the founder-network box, and your Founder Story Card only if you share it. The AI step uses outside AI services (see Privacy).</span></div>
       <div><strong>AI coaching</strong><span>AI Scooter helps sharpen the story; it is not investment advice or a live review.</span></div>
       <div><strong>No guarantees</strong><span>Sharing never guarantees funding, meetings, introductions, or follow-up.</span></div>
     </section>

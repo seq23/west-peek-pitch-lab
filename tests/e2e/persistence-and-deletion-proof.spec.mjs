@@ -27,9 +27,9 @@ async function seed(page){
 test.describe('Pitch Lab persistence, refresh, isolation, and deletion proof',()=>{
   test('confirmed Story Card and receipt survive refresh and route re-entry',async({page})=>{
     await seed(page);await page.goto('/thank-you');
-    await expect(page.locator('[data-thank-you-status]')).toContainText('pending_network_review');
+    await expect(page.locator('[data-thank-you-status]')).toContainText('is with West Peek');
     await page.reload();
-    await expect(page.locator('[data-thank-you-status]')).toContainText('pending_network_review');
+    await expect(page.locator('[data-thank-you-status]')).toContainText('is with West Peek');
     await page.goto('/story-card');
     const values=await page.evaluate((keys)=>Object.fromEntries(keys.map(k=>[k,JSON.parse(localStorage.getItem(k)||'null')])),[PROFILE,ANSWERS,AI_CARD,SHARE,DECK,TAKES,SELECTED]);
     expect(values[PROFILE].email).toBe('persist@example.com');

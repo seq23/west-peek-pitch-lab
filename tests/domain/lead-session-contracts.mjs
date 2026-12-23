@@ -137,6 +137,15 @@ const pendingRaw = () => storage.get(sync.STORAGE_PENDING_PROFILE_LEAD_KEY);
   assert.equal(pendingRaw(), undefined, 'cleared after a real success');
   assert.equal(JSON.parse(storage.get(sync.STORAGE_PROFILE_CAPTURE_STATUS_KEY)).ok, true);
 }
+{
+  // 10b. Her legal call, 23 Dec 2026: a lead queued BEFORE the opt-in box existed never carried a tick. The next visit must
+  // not send it (nobody is added by an old queue); it is dropped.
+  ts.plan = [0, 0, 0, 0]; posts = []; postReplies = [{ status: 200, body: { ok: true } }];
+  storage.set(sync.STORAGE_PENDING_PROFILE_LEAD_KEY, JSON.stringify({ id: 'legacyqueued0000000000id', profile, consent: { consentedAt: new Date().toISOString() }, queuedAt: new Date().toISOString(), attempts: 0, stuckReported: false }));
+  await sync.flushPendingProfileLead();
+  assert.equal(posts.length, 0, 'an old queued lead with no tick is never sent');
+  assert.equal(pendingRaw(), undefined, 'and it is dropped from this browser');
+}
 const plan4 = () => [0, 0, 0, 0, 0, 0, 0, 0];
 const queuedRec = () => JSON.parse(pendingRaw() || 'null');
 for (const [label, reply, queued] of [

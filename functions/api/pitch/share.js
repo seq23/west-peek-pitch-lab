@@ -1,5 +1,6 @@
 import { addFounderToNetworkSheet } from '../../../src/server/network/siteFormIntakeClient.mjs';
 import { submitPitchLabShare } from '../../../src/server/network/networkOsClient.mjs';
+import { hasNetworkConsent } from '../../../src/server/network/networkConsent.mjs';
 import { guardLeadRequest, sanitizeShareBody } from '../../../src/server/security/leadCaptureGuard.mjs';
 
 function json(data, init = {}) {
@@ -14,14 +15,19 @@ export async function onRequestPost({ request, env }) {
   const guard = await guardLeadRequest({ request, env, endpoint: 'share' });
   if (!guard.ok) return guard.response;
   const body = sanitizeShareBody(guard.body);
-  // Both destinations, for the reason in siteFormIntakeClient.mjs: contacts for
-  // lead generation, intake_queue for the human review that already existed.
+  // The review queue is what the share consent box covers. The network sheet is a different thing: a
+  // person goes on it only if they ticked the founder-network box at the profile step (her legal call,
+  // 23 Dec 2026). The box is checked on OUR side (a stored record for this email); a read that fails
+  // counts as "did not tick", never as "ticked".
+  const onNetwork = await hasNetworkConsent(env, body.founder.email);
   const [result, sheet] = await Promise.all([
     submitPitchLabShare(body, env),
-    addFounderToNetworkSheet(
-      { founder: { ...body.founder, company_name: body.founder.companyName }, form: 'pitch_lab_share', context: 'Shared a Founder Story Packet through Pitch Lab.' },
-      env
-    )
+    onNetwork
+      ? addFounderToNetworkSheet(
+        { founder: { ...body.founder, company_name: body.founder.companyName }, form: 'pitch_lab_share', context: 'Shared a Founder Story Packet through Pitch Lab.', networkOptIn: true },
+        env
+      )
+      : Promise.resolve('not_consented')
   ]);
 
   if (!result.ok) return json({ ...result, sheet }, { status: result.error_code === 'VALIDATION_FAILED' ? 400 : 503 });

@@ -28,7 +28,8 @@ for (const route of ['/', '/how-it-works', '/practice', '/privacy', '/contact'])
   }
   assert.match(footer, /not investment, legal, tax, securities or financial advice/, `${route} disclosure: advice`);
   assert.match(footer, /guarantees no funding, review, meetings or introductions/, `${route} disclosure: no guarantee`);
-  assert.match(footer, /only if you share it/, `${route} disclosure: share is optional`);
+  // Deliberate update (legal PR, 23 Dec 2026): the footer now says "only if you choose to share it" and names the founder-network box; the pin still demands that sharing the card is optional.
+  assert.match(footer, /only if you (choose to )?share it/, `${route} disclosure: share is optional`);
   assert.match(footer, /outside AI services/, `${route} disclosure: outside AI`);
   assert.doesNotMatch(footer, /westpeek\.ventures/i, `${route} footer has no fund domain`);
   assert.doesNotMatch(footer, /\binvest(?!ment)/i, `${route} footer does not solicit investment`);

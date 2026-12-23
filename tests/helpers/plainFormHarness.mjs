@@ -2,7 +2,7 @@
 // the sheet door and the forms mailer. Replaces globalThis.fetch, so nothing leaves the machine.
 const SHEET = 'https://network.example.test/api/intake/site-form';
 const QUEUE = 'https://network.example.test/api/intake/pitch-lab';
-export const FOUNDER = { name: 'TEST Founder', email: 'test-founder@example.com', companyName: 'TEST Co', website: '' };
+export const FOUNDER = { name: 'TEST Founder', email: 'test-founder@example.com', companyName: 'TEST Co', website: '', network_opt_in: 'yes' };
 
 export function createPlainFormHarness() {
   const kv = new Map();

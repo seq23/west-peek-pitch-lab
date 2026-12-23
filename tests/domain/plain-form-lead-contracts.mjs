@@ -110,6 +110,21 @@ for (const bad of [undefined, 'https://evil.example/practice/', 'not a url', 'ht
   r = await submitWithReferer(bad); assert.equal(r.status, 403, `Referer ${bad} refused`);
 }
 assert.equal(H.queue.length, 1, 'nothing stored for a missing, foreign or malformed Referer');
+// 6c. Her legal call: an UNTICKED box (missing, empty, forged value) adds nobody and sends nothing to West Peek.
+H.reset();
+const { network_opt_in: _tick, ...UNTICKED } = FOUNDER;
+for (const [label, fields] of [['missing', UNTICKED], ['empty', { ...UNTICKED, network_opt_in: '' }], ['wrong value', { ...UNTICKED, network_opt_in: 'true' }], ['forged on', { ...UNTICKED, network_opt_in: 'on' }]]) {
+  r = await submit({ ...fields, email: `unticked-${label.replace(/ /g, '')}@example.com` });
+  assert.equal(r.status, 200, `${label}: a plain answer`);
+  assert.ok(r.html.includes('data-plain-form-result="not-added"'), `${label}: says plainly nothing was sent`);
+  assert.ok(!saved(r), `${label}: never says We got it`);
+  assert.equal(H.writes(), 0, `${label}: nothing reaches the queue or the sheet`);
+}
+// 6d. Ticked, but the consent record cannot be stored: refused, nobody added, the form keeps their answers.
+H.reset();
+const failingConsent = { ...H.env, PITCH_LAB_LIMITS: { get: H.env.PITCH_LAB_LIMITS.get, delete: H.env.PITCH_LAB_LIMITS.delete, put: async (k, v) => { if (String(k).includes('netconsent')) throw new Error('kv down'); return H.env.PITCH_LAB_LIMITS.put(k, v); } } };
+r = await submit({ ...FOUNDER, email: 'consentdown@example.com' }, { env: failingConsent });
+assert.equal(r.status, 503, 'consent store down: refused'); assert.ok(!saved(r)); assert.equal(H.sheet.length, 0, 'consent store down: not added to the sheet');
 // 7. GET stays the static page: only POST is exported.
 assert.deepEqual(Object.keys(route), ['onRequestPost']);
 

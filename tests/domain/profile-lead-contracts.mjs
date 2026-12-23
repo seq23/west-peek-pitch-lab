@@ -83,7 +83,7 @@ assert.ok(practiceFlowSource.includes('dataset.profileSyncState'), 'profile UI m
 // What the founder reads comes from describeCaptureStatus (tested in lead-session-contracts.mjs): the sentence
 // confirms West Peek has it only for a received save, and says it is still in this browser otherwise.
 const { describeCaptureStatus } = await import('../../src/runtime/profileLeadSync.mjs');
-assert.match(describeCaptureStatus({ ok: true }), /saved with West Peek/i, 'profile UI must confirm remote persistence only after success.');
+assert.match(describeCaptureStatus({ ok: true }), /on the West Peek founder network/i, 'profile UI must confirm the network add only after success (deliberate update 23 Dec 2026: the sentence now says the person joined the network, not that a profile was saved).');
 assert.match(describeCaptureStatus({ ok: false, willRetry: true }), /not reached West Peek yet/i, 'profile UI must disclose remote sync failure without blocking practice.');
 assert.ok(practiceFlowSource.includes('describeCaptureStatus('), 'the profile UI must show the sentence for the real outcome.');
 
@@ -110,10 +110,20 @@ for (const key of ['NETWORK_OS_PITCH_LAB_PACKET_ENDPOINT','NETWORK_OS_PITCH_LAB_
 
 console.log('profile lead contracts passed');
 
-// R-PRV-08 (privacy counsel, 12 Dec 2026): step 1 tells the founder, before they submit, that their details join the founder network and how to leave. Legal safety text, so pinned word for word.
+// R-PRV-08 (privacy counsel, 12 Dec 2026), replaced on her legal call of 23 Dec 2026: step 1 no longer says "we add you";
+// it asks. An UNTICKED box, above the submit button, no promise of introductions. Legal safety text, pinned word for word.
+import { NETWORK_OPT_IN_LABEL, NETWORK_OPT_IN_HELP, NETWORK_OPT_IN_FIELD } from '../../src/runtime/networkOptIn.mjs';
 for (const flowSource of [profileFormHtml({ scripted: true }), profileFormHtml()]) {
-  const networkNotice = "We add your name, email and company to the West Peek founder network so we can invite you to events and make introductions. Leave any time from any email or at Delete / Update My Info.";
-  assert.ok(flowSource.includes(networkNotice), 'step 1 must carry the founder-network notice');
-  assert.ok(flowSource.indexOf(networkNotice) < flowSource.indexOf('Continue to your first question'), 'the notice must sit above the submit button');
+  assert.ok(flowSource.includes(NETWORK_OPT_IN_LABEL) && flowSource.includes(NETWORK_OPT_IN_HELP), 'step 1 must carry the founder-network opt-in label and help');
+  const box = /<input[^>]*name="network_opt_in"[^>]*>/.exec(flowSource)?.[0] || '';
+  assert.ok(box.includes('type="checkbox"') && box.includes(`name="${NETWORK_OPT_IN_FIELD}"`), 'the opt-in is a real checkbox');
+  assert.ok(!/\bchecked\b/.test(box), 'the opt-in box must NOT be pre-ticked');
+  assert.ok(!/\brequired\b/.test(box), 'the opt-in box must be optional: practice works without it');
+  assert.ok(flowSource.indexOf('name="network_opt_in"') < flowSource.indexOf('Continue to your first question'), 'the box must sit above the submit button');
+  assert.equal(/make introductions/i.test(flowSource), false, 'step 1 must not promise introductions');
+  assert.equal(/We add your name/i.test(flowSource), false, 'step 1 must not say people are added without asking');
   assert.equal(flowSource.includes('Basic profile details create the session context'), false, 'the old line that hid the network add is gone');
 }
+// A form drawn again after a refused post keeps a tick the person made, and only that tick.
+assert.ok(/<input[^>]*name="network_opt_in"[^>]*\bchecked\b/.test(profileFormHtml({ values: { networkOptIn: true } })), 'a tick the person made is kept when the form is drawn again');
+assert.ok(!/<input[^>]*name="network_opt_in"[^>]*\bchecked\b/.test(profileFormHtml({ values: { networkOptIn: false } })), 'an unticked box stays unticked when the form is drawn again');
