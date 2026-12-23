@@ -33,7 +33,7 @@ async function open(page, { seed = {}, route = '/story-card', stubs = {} } = {})
   await page.route('https://challenges.cloudflare.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: TURNSTILE_STUB }));
   for (const [path, handler] of Object.entries(stubs)) await page.route(`**${path}`, handler);
   await page.route('**/api/**', (r) => {
-    const p = new URL(r.url()).pathname;
+    const p = new URL(r.request().url()).pathname;
     if (p === '/api/session' || stubs[p]) return r.fallback();
     return r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ ok: false, unexpected: p }) });
   });
