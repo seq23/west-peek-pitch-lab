@@ -21,8 +21,11 @@ export function stuckAlarmEmail({ submissionId, attempts, waitedHours, lastError
   const tries = attempts === 1 ? '1 try' : `${Number(attempts) || 0} tries`;
   const waited = Number.isFinite(waitedHours) ? `${waitedHours} hour${waitedHours === 1 ? '' : 's'}` : 'an unknown time';
   const code = clean(lastErrorCode).replace(/[^A-Z0-9_]/g, '').slice(0, 40) || 'none reported';
-  const subject = `${STUCK_SUBJECT_PREFIX} a founder's Pitch Lab profile is not reaching West Peek`;
+  // A go-live or drill report carries an id starting TEST: the subject, banner and first line say so, so nobody mistakes it for a real stuck founder.
+  const isTest = id.startsWith('TEST');
+  const subject = `${isTest ? 'TEST — ' : ''}${STUCK_SUBJECT_PREFIX} a founder's Pitch Lab profile is not reaching West Peek`;
   const text = [
+    ...(isTest ? ['THIS IS A TEST. Nothing is stuck and no founder is waiting.', ''] : []),
     "STUCK. A founder's Pitch Lab profile could not be sent to West Peek from their browser. It is waiting on you, the developer.",
     '',
     `Submission id: ${id}`,
@@ -32,7 +35,8 @@ export function stuckAlarmEmail({ submissionId, attempts, waitedHours, lastError
     'Look at the Workers log line "pitch lab lead stuck" for the Pitch Lab Pages project, then the profile-capture route (the error code says which guard refused).'
   ].join('\n');
   const html = `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:640px">
-<div style="background:#c62828;color:#ffffff;padding:18px 20px;border-radius:6px 6px 0 0;font-size:22px;font-weight:800;letter-spacing:.5px">🔴 STUCK — NEEDS YOU</div>
+<div style="background:#c62828;color:#ffffff;padding:18px 20px;border-radius:6px 6px 0 0;font-size:22px;font-weight:800;letter-spacing:.5px">${isTest ? 'TEST — ' : ''}🔴 STUCK — NEEDS YOU</div>
+${isTest ? '<div style="background:#fff3cd;color:#5c4400;padding:10px 20px;font-weight:700;border:3px solid #c62828;border-top:0">THIS IS A TEST. Nothing is stuck and no founder is waiting.</div>' : ''}
 <div style="border:3px solid #c62828;border-top:0;padding:16px 20px;border-radius:0 0 6px 6px">
 <p style="font-size:17px;margin:0 0 12px;color:#b71c1c"><strong>A founder's Pitch Lab profile could not be sent to West Peek.</strong> It is waiting on you, the developer.</p>
 <p style="margin:0 0 8px"><strong>Submission id:</strong> ${esc(id)}</p>
