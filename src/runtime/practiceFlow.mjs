@@ -385,18 +385,18 @@ export function hydratePracticeOutLoud() {
         <button type="button" class="button primary" data-start-countdown disabled title="Enabled after camera/mic permission is granted.">Start 3-second countdown</button>
         <button type="button" class="button secondary" data-stop-recording disabled title="Stop when your 60-second pitch is done.">Stop take</button>
       </div>
-      <p class="phase-note" data-camera-status>Camera rehearsal is optional and local-first. No video uploads from this screen.</p>
+      <p class="phase-note" data-camera-status>Camera rehearsal is optional and stays on your device. No video uploads from this screen.</p>
       <video data-recording-playback controls hidden></video>
     </div>
     <section class="transcript-room boundary-card" aria-labelledby="rehearsal-transcript-title">
       <div class="panel-title-row"><div><p class="eyebrow">Transcript / self-review</p><h3 id="rehearsal-transcript-title">Help AI Scooter coach the take.</h3></div><button type="button" class="button secondary mini" data-start-transcript>Dictate transcript</button></div>
-      <textarea data-rehearsal-transcript rows="5" maxlength="2200" placeholder="Paste or dictate what you said in the selected take. If browser speech recognition is available, use Dictate transcript while you pitch.">${escapeHtml(selected?.transcript || '')}</textarea>
+      <textarea data-rehearsal-transcript aria-label="What you said in the selected take" rows="5" maxlength="2200" placeholder="Paste or dictate what you said in the selected take. If browser speech recognition is available, use Dictate transcript while you pitch.">${escapeHtml(selected?.transcript || '')}</textarea>
       <div class="actions"><button type="button" class="button secondary" data-save-transcript>Save transcript to selected take</button></div>
       <p class="phase-note" data-transcript-status>Transcript is optional, but it makes coaching and sharing more useful.</p>
     </section>
     <section class="take-library boundary-card" aria-labelledby="take-library-title"><div class="panel-title-row"><div><p class="eyebrow">Choose Best Take</p><h3 id="take-library-title">Your local rehearsal takes</h3></div></div><div data-take-list></div></section>
     <section class="boundary-card" aria-label="Selected rehearsal coaching"><div data-coaching-review>${renderCoachingReview(selected)}</div></section>
-    <section class="consent-gate-card boundary-card" aria-labelledby="rehearsal-consent-title"><p class="eyebrow">Consent Gate</p><h3 id="rehearsal-consent-title">Attach rehearsal context to the Founder Story Card?</h3><p>The selected video remains local unless a storage/upload path is enabled later. Today, consent can attach the selected take status and transcript text to the Story Card you share.</p><label class="checkbox-row"><input type="checkbox" data-consent-selected-take ${selected?.selectedWithConsent ? 'checked' : ''} ${selected?.id ? '' : 'disabled'} /> Include my selected rehearsal take transcript/status with my Founder Story Card.</label><p class="phase-note" data-rehearsal-consent-status>${selected?.selectedWithConsent ? 'Selected take context is marked for sharing.' : (selected?.id ? 'Nothing from camera rehearsal is included unless you choose this.' : 'Choose a best take before attaching rehearsal context.')}</p></section>
+    <section class="consent-gate-card boundary-card" aria-labelledby="rehearsal-consent-title"><p class="eyebrow">Consent Gate</p><h3 id="rehearsal-consent-title">Attach rehearsal context to the Founder Story Card?</h3><p>The selected video stays on your device; Pitch Lab does not upload it. Consent can attach the selected take status and transcript text to the Story Card you share.</p><label class="checkbox-row"><input type="checkbox" data-consent-selected-take ${selected?.selectedWithConsent ? 'checked' : ''} ${selected?.id ? '' : 'disabled'} /> Include my selected rehearsal take transcript/status with my Founder Story Card.</label><p class="phase-note" data-rehearsal-consent-status>${selected?.selectedWithConsent ? 'Selected take context is marked for sharing.' : (selected?.id ? 'Nothing from camera rehearsal is included unless you choose this.' : 'Choose a best take before attaching rehearsal context.')}</p></section>
   </div>`;
 
   const preview = root.querySelector('[data-camera-preview]');

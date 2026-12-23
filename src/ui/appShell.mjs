@@ -1,4 +1,5 @@
-import { canonicalUrl } from '../runtime/canonicalUrls.mjs';
+import { NOINDEX_ROUTES } from '../runtime/sitemap.mjs';
+import { canonicalUrl, CANONICAL_ORIGIN } from '../runtime/canonicalUrls.mjs';
 import { LOCKED_PITCH_LAB_COPY } from '../runtime/lockedCopy.mjs';
 import { DISCLOSURES } from '../runtime/disclosures.mjs';
 import { FOOTER_LINKS } from '../runtime/footerLinks.mjs';
@@ -20,8 +21,35 @@ const routeMeta = {
   '/ai-disclosure': { title: 'AI Disclosure', eyebrow: 'AI Scooter is AI', deck: 'AI Scooter is an AI pitch-practice coach. Outputs may be incomplete or inaccurate. Review anything important before using or sharing it.' },
   '/founder-network-notice': { title: 'Founder Network Notice', eyebrow: 'Relationship routing, not a funding application', deck: 'Sharing a Founder Story Card is optional. West Peek may or may not follow up. The card supports network review and relationship routing only.' },
   '/data-consent': { title: 'Data & Consent', eyebrow: 'Separate gates. Clear control.', deck: 'Profile capture starts the session. Separate share consent sends a Founder Story Card. Optional deck files and optional practice recordings require separate consent. Generating the AI Founder Story Card sends your answers to an outside AI service, which may use them to train its models; the notice sits right above the Generate button.' },
-  '/contact': { title: 'Contact', eyebrow: 'Questions, updates, and support', deck: 'Contact West Peek for data questions, support, or network-intake issues. Do not submit urgent legal, financial, medical, or emergency matters through Pitch Lab.' },
+  '/contact': { title: 'Contact', eyebrow: 'Questions, updates, and support', deck: 'Write to West Peek about your data, support, or a problem sharing your details. Do not submit urgent legal, financial, medical, or emergency matters through Pitch Lab.' },
   '/delete-my-info': { title: 'Delete or update my info', eyebrow: 'Founder data control', deck: 'Use the email from your Pitch Lab session when requesting deletion or correction so West Peek can locate the relevant record.' }
+};
+
+// The one address founders write to for data questions, support and deletion. It is the address
+// joinwestpeek.com already shows publicly, so this adds no new public address.
+export const CONTACT_EMAIL = 'os@joinwestpeek.com';
+
+// One description per page (a search result shows it). Each says what is on that page; none repeats another.
+export const ROUTE_DESCRIPTIONS = {
+  '/': LOCKED_PITCH_LAB_COPY.homepageSupport,
+  '/how-it-works': 'How a Pitch Lab session runs: a few focused questions with AI Scooter, a Founder Story Card, and a say-it-out-loud rehearsal. About 5 to 7 minutes.',
+  '/practice': 'Start your Pitch Lab session: tell us who you are, then answer eight focused questions about your company, one at a time.',
+  '/story-card': 'Review the Founder Story Card built from your answers, sharpen it with AI coaching, and rehearse it out loud.',
+  '/share': 'Choose whether to share your finished Founder Story Card with West Peek. Sharing is optional and never guarantees funding or a meeting.',
+  '/thank-you': 'The status of your Pitch Lab submission.',
+  '/privacy': 'What Pitch Lab collects, which outside AI services see your answers, and what stays in your browser.',
+  '/terms': 'Pitch Lab terms: AI pitch coaching for founders, not an investment decision, review or guarantee.',
+  '/ai-disclosure': 'AI Scooter is an AI pitch-practice coach. Read what it can and cannot do before you rely on its output.',
+  '/founder-network-notice': 'Sharing a Founder Story Card with West Peek is optional. It supports relationship routing, not a funding application.',
+  '/data-consent': 'The separate consents Pitch Lab asks for: profile, sharing a Founder Story Card, deck files and practice recordings.',
+  '/contact': `Write to West Peek about your data, support or a Pitch Lab problem at ${CONTACT_EMAIL}.`,
+  '/delete-my-info': 'Ask West Peek to delete or correct your details, and clear the Pitch Lab data stored in this browser.'
+};
+
+// The line that gives people the way to reach West Peek, on the pages that promise one.
+const CONTACT_LINES = {
+  '/contact': `Email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>. We read every message.`,
+  '/delete-my-info': `To delete or correct what West Peek holds about you, email <a href="mailto:${CONTACT_EMAIL}?subject=Delete%20or%20update%20my%20Pitch%20Lab%20info">${CONTACT_EMAIL}</a> from the address you gave in Pitch Lab, and we will find your record. The button below only clears what this browser stores.`
 };
 
 const SESSION_ROUTES = new Set(['/practice', '/story-card', '/share', '/thank-you']);
@@ -90,7 +118,7 @@ function aiProvidersSection() {
 
 function policyPage(route) {
   const page = routeMeta[route];
-  return `<section class="policy-shell"><div class="policy-card"><p class="eyebrow">${page.eyebrow}</p><h1>${page.title}</h1><p>${page.deck}</p><div class="policy-note"><strong>Plain English:</strong> the AI step sends your answers to outside AI services that may train on them, so leave out anything confidential. Review AI output carefully, and only share with West Peek when you choose to.</div>${route === '/privacy' ? aiProvidersSection() : ''}</div></section>`;
+  return `<section class="policy-shell"><div class="policy-card"><p class="eyebrow">${page.eyebrow}</p><h1>${page.title}</h1><p>${page.deck}</p>${CONTACT_LINES[route] ? `<p class="policy-contact" data-contact-line>${CONTACT_LINES[route]}</p>` : ''}<div class="policy-note"><strong>Plain English:</strong> the AI step sends your answers to outside AI services that may train on them, so leave out anything confidential. Review AI output carefully, and only share with West Peek when you choose to.</div>${route === '/privacy' ? aiProvidersSection() : ''}</div></section>`;
 }
 
 function renderRouteContent(route) {
@@ -108,17 +136,53 @@ function footer(route) {
   return `<footer class="site-footer"><div class="footer-shell"><div class="footer-brand"><img src="/assets/brand/west-peek-mark.png" alt="" aria-hidden="true" /><div><strong>West Peek Pitch Lab</strong><p>${DISCLOSURES.footer}</p></div></div><nav aria-label="Footer navigation">${FOOTER_LINKS.map((link) => navLink(link.route, link.label, route)).join('')}</nav></div><span class="contract-anchor" aria-hidden="true">${LOCKED_PITCH_LAB_COPY.aiDisclosure} ${LOCKED_PITCH_LAB_COPY.founderLine} ${LOCKED_PITCH_LAB_COPY.brandLine} AI Scooter does not represent an investment decision, review, funding, introductions, or a meeting. Voice, avatar, and Network OS features run only when configured. Sharing requires explicit consent, no automatic contact creation, and no unearned success state. What happens next is a pending intake queue only after Network OS confirms. Do not include confidential information.</span></footer>`;
 }
 
+// The home page is the product name once; every other page is "<page> — <product>".
+export function pageTitle(route) {
+  const normalized = route === '' ? '/' : route;
+  const page = routeMeta[normalized] || routeMeta['/'];
+  return normalized === '/' ? `${LOCKED_PITCH_LAB_COPY.productName} — practice your founder pitch with AI Scooter` : `${page.title} — ${LOCKED_PITCH_LAB_COPY.productName}`;
+}
+
+// What an address that is not a page gets, served with a real 404 (build writes it as 404.html).
+// Without it Cloudflare Pages answered every unknown address 200 with the home page.
+export function renderNotFoundPage() {
+  const page = renderPage('/');
+  const head = page.slice(0, page.indexOf('<body'));
+  const notFoundHead = head
+    .replace(/<title>[^<]*<\/title>/, `<title>Page not found — ${LOCKED_PITCH_LAB_COPY.productName}</title>`)
+    .replace(/<meta name="description"[^>]*>/, '<meta name="description" content="That page does not exist. Start your Pitch Lab session from the home page." />')
+    .replace(/<link rel="canonical"[^>]*>/, '<meta name="robots" content="noindex" />')
+    .replace(/<meta property="og:[^>]*>\s*/g, '')
+    .replace(/<script type="application\/ld\+json">.*?<\/script>/s, '');
+  return `${notFoundHead}<body data-route="/404">
+  ${publicHeader('/404')}
+  <main><section class="policy-shell"><div class="policy-card"><p class="eyebrow">Page not found</p><h1>That page is not here.</h1><p>The address may be mistyped or out of date. Your Pitch Lab session starts on the home page.</p><p><a class="button primary" href="/practice/">Start pitch practice</a> <a class="button secondary" href="/">Go to the home page</a></p></div></section></main>
+  ${footer('/404')}
+</body>
+</html>`;
+}
+
 export function renderPage(route) {
   const normalized = route === '' ? '/' : route;
   const page = routeMeta[normalized] || routeMeta['/'];
+  const description = ROUTE_DESCRIPTIONS[normalized] || ROUTE_DESCRIPTIONS['/'];
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${page.title} — ${LOCKED_PITCH_LAB_COPY.productName}</title>
-  <meta name="description" content="${LOCKED_PITCH_LAB_COPY.homepageSupport}" />
+  <title>${pageTitle(normalized)}</title>
+  <meta name="description" content="${description}" />
+  ${NOINDEX_ROUTES.has(normalized) ? '<meta name="robots" content="noindex, follow" />' : ''}
   <link rel="canonical" href="${canonicalUrl(normalized)}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="${LOCKED_PITCH_LAB_COPY.productName}" />
+  <meta property="og:title" content="${pageTitle(normalized)}" />
+  <meta property="og:description" content="${description}" />
+  <meta property="og:url" content="${canonicalUrl(normalized)}" />
+  <meta property="og:image" content="${CANONICAL_ORIGIN}/assets/brand/west-peek-mark.png" />
+  <meta name="twitter:card" content="summary" />
+  ${normalized === '/' ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebApplication', name: LOCKED_PITCH_LAB_COPY.productName, url: canonicalUrl('/'), description, applicationCategory: 'BusinessApplication', publisher: { '@type': 'Organization', name: 'West Peek', url: 'https://joinwestpeek.com' } })}</script>` : ''}
   <link rel="icon" href="/assets/brand/west-peek-mark.png" type="image/png" />
   <link rel="stylesheet" href="/assets/styles.css" />
 </head>

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { renderPage } from '../src/ui/appShell.mjs';
+import { renderPage, renderNotFoundPage } from '../src/ui/appShell.mjs';
 import { PHASE_2_ROUTES } from '../src/runtime/phase2Routes.mjs';
-import { canonicalUrl } from '../src/runtime/canonicalUrls.mjs';
+import { sitemapXml, sitemapRoutes } from '../src/runtime/sitemap.mjs';
 
 const root = process.cwd();
 const dist = path.join(root, 'dist');
@@ -93,13 +93,16 @@ if (!fs.existsSync(robotsSource)) {
 }
 fs.copyFileSync(robotsSource, path.join(dist, 'robots.txt'));
 
-// Every public route is indexable, so the sitemap is the route list. canonicalUrl
-// gives the trailing-slash form, which is the address that answers 200 -- the
-// bare /<route> is a 301 to it.
-const sitemapEntries = PHASE_2_ROUTES.map((route) => `  <url><loc>${canonicalUrl(route)}</loc></url>`);
-fs.writeFileSync(
-  path.join(dist, 'sitemap.xml'),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapEntries.join('\n')}\n</urlset>\n`
-);
+// The sitemap lists every indexable route (src/runtime/sitemap.mjs leaves out session-status pages).
+fs.writeFileSync(path.join(dist, 'sitemap.xml'), sitemapXml());
 
-console.log(`Built static app routes: ${PHASE_2_ROUTES.length}; robots.txt + sitemap.xml (${sitemapEntries.length} URLs)`);
+// 404.html: with it, Cloudflare Pages answers an unknown address with a real 404; without it every
+// address (/about, /llms.txt, a typo) got the home page with status 200.
+fs.writeFileSync(path.join(dist, '404.html'), renderNotFoundPage());
+
+// llms.txt: authored at public/llms.txt, a plain-text summary for AI answer engines.
+const llmsSource = path.join(root, 'public', 'llms.txt');
+if (!fs.existsSync(llmsSource)) throw new Error('public/llms.txt is missing; the deployed site would have no llms.txt');
+fs.copyFileSync(llmsSource, path.join(dist, 'llms.txt'));
+
+console.log(`Built static app routes: ${PHASE_2_ROUTES.length}; robots.txt + sitemap.xml (${sitemapRoutes().length} URLs) + 404.html + llms.txt`);

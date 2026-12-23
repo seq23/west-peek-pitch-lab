@@ -48,7 +48,7 @@ async function stubWrites(page) {
     const request = route.request();
     const method = request.method();
     const url = request.url();
-    if (/challenges\.cloudflare\.com/.test(url)) return route.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.turnstile={render(h,o){setTimeout(()=>o.callback("t"),0);return "w"},reset(){},getResponse(){return "t"}};' });
+    if (/challenges\.cloudflare\.com/.test(url)) return route.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.turnstile={render(h,o){if(o&&o.callback)setTimeout(()=>o.callback("t"),0);return "w"},reset(){},getResponse(){return "t"}};' });
     if (method !== 'GET' && method !== 'HEAD') return route.fulfill({ status: 202, contentType: 'application/json', body: '{"ok":true,"stubbed":true}' });
     return route.continue();
   });

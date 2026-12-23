@@ -112,7 +112,7 @@ export async function flushPendingProfileLead() {
 
 // The sentence under the profile form for each outcome. Says what is true: received, or kept here.
 export function describeCaptureStatus(status = {}) {
-  if (status.ok) return status.reviewPending ? 'We received your details. West Peek will review them. You can carry on.' : 'Profile saved to West Peek Network OS. West Peek receives your pitch answers only if you choose to share.';
+  if (status.ok) return status.reviewPending ? 'We received your details. West Peek will review them. You can carry on.' : 'Profile saved with West Peek. West Peek receives your pitch answers only if you choose to share.';
   if (status.rejected) return `We could not save your profile. Please check your ${(status.fix || []).join(', ')} and submit again.`;
   return 'Your details are saved in this browser and have not reached West Peek yet. You can carry on; they are sent again automatically when you next open Pitch Lab.';
 }

@@ -551,7 +551,7 @@ test.describe('West Peek Pitch Lab Master Gauntlet — hostile max-depth', () =>
     await expect(page.locator('body')).toContainText('not a deck review');
     await page.goto('/story-card');
     await expect(page.locator('body')).toContainText('Practice Out Loud');
-    await expect(page.locator('body')).toContainText('local-first');
+    await expect(page.locator('body')).toContainText('stays on your device');
     await page.goto('/');
     for (const label of ['Terms', 'Privacy', 'AI Disclosure', 'Founder Network Notice', 'Data & Consent', 'Contact', 'Delete / Update My Info']) {
       await expect(page.getByRole('link', { name: label }).last()).toBeVisible();

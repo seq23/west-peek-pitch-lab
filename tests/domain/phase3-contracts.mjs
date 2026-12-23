@@ -38,7 +38,7 @@ const card = createLocalDraftStoryCard(answers);
 assert.equal(card.status, 'local_draft_complete');
 assert.equal(card.aiEnhanced, false);
 assert.equal(card.shareEnabled, false);
-assert.match(card.notice, /local draft shell/i);
+assert.match(card.notice, /first draft, built from your answers/i);
 assert.match(card.oneLinePitch, /for/i);
 assert.equal(PHASE_3_CONSENT_STATE.canShareWithWestPeek, false);
 assert.equal(PHASE_3_CONSENT_STATE.emailCardEnabled, false);
