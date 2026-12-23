@@ -18,13 +18,18 @@ const MAILER_URL = 'https://forms-mailer.internal';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const clean = (v) => String(v ?? '').trim();
 
-export function stuckAlarmEmail({ submissionId, attempts, waitedHours, lastErrorCode, plainForm = false }) {
+// The no-script form hashes its id, so the id cannot say TEST: the route reads the typed name and company
+// (never put in the email) and passes the answer as `isTest`. "TEST" must start the word, so "Testa" or
+// "TESTAROSSA" is a real founder; capitals only, as the id check below.
+export const isTestFounder = ({ name, companyName } = {}) => [name, companyName].some((v) => /^TEST(?![A-Za-z])/.test(clean(v)));
+
+export function stuckAlarmEmail({ submissionId, attempts, waitedHours, lastErrorCode, plainForm = false, isTest: markedTest = false }) {
   const id = clean(submissionId).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
   const tries = attempts === 1 ? '1 try' : `${Number(attempts) || 0} tries`;
   const waited = Number.isFinite(waitedHours) ? `${waitedHours} hour${waitedHours === 1 ? '' : 's'}` : 'an unknown time';
   const code = clean(lastErrorCode).replace(/[^A-Z0-9_]/g, '').slice(0, 40) || 'none reported';
   // A go-live or drill report carries an id starting TEST: the subject, banner and first line say so, so nobody mistakes it for a real stuck founder.
-  const isTest = id.startsWith('TEST');
+  const isTest = markedTest === true || id.startsWith('TEST');
   // The no-script form has nothing in the browser to retry with: only the founder pressing the button again.
   const kept = plainForm
     ? 'This came from the plain form (page script dead or JavaScript off). Nothing retries by itself: the founder was shown the form again with their details and asked to resend.'
@@ -104,7 +109,7 @@ export async function sendStuckAlarm(env, fields, fetchImpl = globalThis.fetch) 
 // The alarm for the no-script form: one email per submission (or per day for the ceiling), and it shares
 // lead-stuck's hourly email cap. Never throws: the founder's page is answered either way.
 export const STUCK_MAIL_PER_HOUR = 4;
-export async function alarmPlainFormLead(env, { submissionId, lastErrorCode }) {
+export async function alarmPlainFormLead(env, { submissionId, lastErrorCode, isTest = false }) {
   console.error('pitch lab lead stuck', JSON.stringify({ submission_id: submissionId, last_error_code: lastErrorCode, route: 'plain_form' }));
   try {
     const kv = store(env);
@@ -114,7 +119,7 @@ export async function alarmPlainFormLead(env, { submissionId, lastErrorCode }) {
     const count = Number(await kv.get(mailKey)) || 0;
     if (count >= STUCK_MAIL_PER_HOUR) { console.error('pitch lab lead stuck email held: hourly cap reached', JSON.stringify({ submission_id: submissionId })); return; }
     await kv.put(mailKey, count + 1, 3600);
-    const mail = await sendStuckAlarm(env, { submissionId, attempts: 1, waitedHours: 0, lastErrorCode, plainForm: true });
+    const mail = await sendStuckAlarm(env, { submissionId, attempts: 1, waitedHours: 0, lastErrorCode, plainForm: true, isTest: isTest === true });
     if (mail.sent) await kv.put(seenKey, '1', 86400);
     else console.error('pitch lab lead stuck email NOT sent', JSON.stringify({ submission_id: submissionId, configured: mail.configured, results: mail.results.map((r) => r.detail) }));
   } catch (error) { console.error('pitch lab lead stuck email NOT sent', JSON.stringify({ submission_id: submissionId, error: String(error).slice(0, 120) })); }

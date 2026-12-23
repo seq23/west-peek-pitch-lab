@@ -55,6 +55,36 @@ assert.match(H.mail[0].text, /Nothing retries by itself/);
 await submit(); assert.equal(H.mail.length, 2, 'the same stuck submission emails once');
 H.state.down = false;
 r = await submit(); assert.ok(saved(r)); assert.equal(H.queue.length, 1);
+// 5a. The alarm for a failed send reads TEST exactly like stuckAlarm's drill report when the typed name or company
+// starts with TEST (22 Dec 2026 confusion), and a real founder's alarm is unchanged. Both ways, through the real route.
+const testMail = (m) => m.subject.startsWith('TEST — 🔴 STUCK — NEEDS YOU:') && m.text.startsWith('THIS IS A TEST.') && /TEST — 🔴 STUCK — NEEDS YOU<\/div>/.test(m.html);
+const anyTest = (m) => /TEST/.test(`${m.subject}${m.text}${m.html}`);
+for (const [label, who] of [
+  ['name', { name: 'TEST Founder', companyName: 'Acme Robotics' }],
+  ['company', { name: 'Pat Real', companyName: 'TEST Co' }]
+]) {
+  H.reset(); H.state.down = true;
+  r = await submit({ ...FOUNDER, ...who, email: `t-${label}@example.com` }); assert.equal(r.status, 503);
+  assert.equal(H.mail.length, 2, `${label}: still emails both inboxes`);
+  assert.ok(H.mail.every(testMail), `${label}: a TEST founder's alarm says TEST in subject, first line and banner: ${H.mail[0]?.subject}`);
+  assert.ok(!JSON.stringify(H.mail).includes(`t-${label}@example.com`) && !JSON.stringify(H.mail).includes(who.name), `${label}: still no founder details`);
+}
+for (const who of [{ name: 'Pat Real', companyName: 'Acme Robotics' }, { name: 'Testa Rossi', companyName: 'TESTAROSSA Motors' }, { name: 'Pat Real', companyName: 'Contest Co' }]) {
+  H.reset(); H.state.down = true;
+  r = await submit({ ...FOUNDER, ...who, email: 'real@example.com' }); assert.equal(r.status, 503);
+  assert.equal(H.mail.length, 2);
+  assert.ok(H.mail.every((m) => !anyTest(m) && m.subject.startsWith('🔴 STUCK — NEEDS YOU:')), `a real founder (${who.name} / ${who.companyName}) keeps the plain alarm: ${H.mail[0]?.subject}`);
+}
+// The forged route: a founder cannot switch the label with a form field, only by what they type as their name or company.
+H.reset(); H.state.down = true;
+r = await submit({ ...FOUNDER, name: 'Pat Real', companyName: 'Acme Robotics', isTest: 'true', test: '1', plainForm: 'TEST' }, {});
+assert.ok(H.mail.every((m) => !anyTest(m)), 'extra form fields never label the alarm TEST');
+// The daily ceiling is about everyone, so a TEST founder tripping it is still labelled as the real ceiling alarm.
+H.reset();
+for (let i = 0; i < 40; i += 1) await submit({ ...FOUNDER, email: `cap${i}@example.com` });
+await submit({ ...FOUNDER, email: 'capover@example.com' });
+assert.equal(H.mail.length, 2); assert.ok(H.mail.every((m) => !anyTest(m)), 'the daily-ceiling alarm never says TEST');
+H.reset();
 // 6. Limit store missing: refused (fail closed), nothing written.
 H.reset();
 r = await submit({ ...FOUNDER, email: 'nokv@example.com' }, { env: { ...H.env, PITCH_LAB_LIMITS: undefined } });

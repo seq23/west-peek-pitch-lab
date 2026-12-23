@@ -11,7 +11,7 @@
 // the founder typed; a failure on our side also emails the developer (no founder details in the email).
 import { guardPlainFormLead, sanitizeProfileBody } from '../../src/server/security/leadCaptureGuard.mjs';
 import { storeProfileLead } from '../../src/server/network/storeProfileLead.mjs';
-import { alarmPlainFormLead } from '../../src/server/security/stuckAlarm.mjs';
+import { alarmPlainFormLead, isTestFounder } from '../../src/server/security/stuckAlarm.mjs';
 import { profileFormHtml } from '../../src/runtime/profileFormMarkup.mjs';
 
 const HEADERS = {
@@ -55,6 +55,9 @@ export async function onRequestPost({ request, env }) {
       : { status: 503, message: 'We could not save your details just now. Please press the button again in a few minutes.', alarmId: body.submissionId, code: answer.error_code };
   }
   if (failure.received) return gotIt();
-  if (failure.alarmId) await alarmPlainFormLead(env, { submissionId: failure.alarmId, lastErrorCode: failure.code });
+  if (failure.alarmId) {
+    // A TEST founder's failed send is labelled TEST like every other alarm (22 Dec 2026). The daily ceiling is about all callers, so it never is.
+    await alarmPlainFormLead(env, { submissionId: failure.alarmId, lastErrorCode: failure.code, isTest: failure.code !== 'DAILY_CEILING' && isTestFounder(guard.values) });
+  }
   return tryAgain(failure.status, failure.message, guard.values);
 }
