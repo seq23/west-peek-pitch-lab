@@ -1,0 +1,17 @@
+# West Peek Pitch Lab
+
+> An AI pitch-practice room for founders, from West Peek. A founder answers eight focused questions with AI Scooter and leaves with a Founder Story Card, then can rehearse it out loud. Sharing the card with West Peek is optional and separate.
+
+Pitch Lab is practice, not an investment decision. Sharing never guarantees funding, a meeting or an introduction. AI Scooter is an AI coach and its output can be wrong.
+
+## Pages
+- [Home](https://pitch.joinwestpeek.com/): what Pitch Lab is
+- [How it works](https://pitch.joinwestpeek.com/how-it-works/): the three steps, about 5 to 7 minutes
+- [Start practice](https://pitch.joinwestpeek.com/practice/): name, email and company, then the questions
+- [Privacy](https://pitch.joinwestpeek.com/privacy/): what is collected and which outside AI services see answers
+- [AI disclosure](https://pitch.joinwestpeek.com/ai-disclosure/)
+- [Data and consent](https://pitch.joinwestpeek.com/data-consent/)
+- [Founder network notice](https://pitch.joinwestpeek.com/founder-network-notice/)
+- [Terms](https://pitch.joinwestpeek.com/terms/)
+- [Contact](https://pitch.joinwestpeek.com/contact/): os@joinwestpeek.com
+- [Delete or update my info](https://pitch.joinwestpeek.com/delete-my-info/)

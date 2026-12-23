@@ -1,0 +1,48 @@
+name: Site walk
+
+# Walks every public page in a real browser (desktop, 390 and 320 px, light and dark) and uploads a
+# report plus screenshots. Read-only: all writes are stubbed inside tests/e2e/site-walk.spec.mjs.
+# On a pull request it builds and walks the branch itself. Run by hand, it walks the live site
+# (default) or any preview URL.
+
+on:
+  pull_request:
+    paths:
+      - 'tests/e2e/site-walk.spec.mjs'
+      - '.github/workflows/site-walk.yml'
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Site to walk'
+        required: false
+        default: 'https://pitch.joinwestpeek.com'
+
+permissions:
+  contents: read
+
+jobs:
+  walk:
+    name: site walk (browser)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Walk the site
+        run: npx playwright test tests/e2e/site-walk.spec.mjs --project=desktop-chromium
+        env:
+          CI: 'true'
+          PLAYWRIGHT_SKIP_WEBSERVER: ${{ github.event_name == 'pull_request' && 'false' || 'true' }}
+          PLAYWRIGHT_BASE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:4173' || inputs.base_url || 'https://pitch.joinwestpeek.com' }}
+      - name: Upload the report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-walk
+          path: test-results/site-walk
+          retention-days: 7

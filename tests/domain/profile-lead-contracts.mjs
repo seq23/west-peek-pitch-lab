@@ -83,7 +83,7 @@ assert.ok(practiceFlowSource.includes('dataset.profileSyncState'), 'profile UI m
 // What the founder reads comes from describeCaptureStatus (tested in lead-session-contracts.mjs): the sentence
 // confirms West Peek has it only for a received save, and says it is still in this browser otherwise.
 const { describeCaptureStatus } = await import('../../src/runtime/profileLeadSync.mjs');
-assert.match(describeCaptureStatus({ ok: true }), /saved to West Peek Network OS/i, 'profile UI must confirm remote persistence only after success.');
+assert.match(describeCaptureStatus({ ok: true }), /saved with West Peek/i, 'profile UI must confirm remote persistence only after success.');
 assert.match(describeCaptureStatus({ ok: false, willRetry: true }), /not reached West Peek yet/i, 'profile UI must disclose remote sync failure without blocking practice.');
 assert.ok(practiceFlowSource.includes('describeCaptureStatus('), 'the profile UI must show the sentence for the real outcome.');
 

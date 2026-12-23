@@ -25,6 +25,11 @@ function sentenceFrom(answer, limit = 220) {
   return cleaned.length > limit ? `${cleaned.slice(0, limit - 1).trim()}…` : cleaned;
 }
 
+// Founders end answers with a full stop already; joining two of them put ".." in the one-line pitch.
+function stripEnd(text) {
+  return String(text || '').replace(/[\s.!?…]+$/u, '');
+}
+
 function strengthFrom(text, strongAt = 160, developingAt = 60) {
   const length = normalizeAnswer(text).length;
   if (length >= strongAt) return 'Strong';
@@ -55,8 +60,8 @@ export function createLocalDraftStoryCard(answers) {
     status: validation.ok ? 'local_draft_complete' : 'local_draft_incomplete',
     aiEnhanced: false,
     shareEnabled: false,
-    notice: 'This is a local draft shell. AI coaching can create a sharper Founder Story Card when configured. Sharing with West Peek is always optional and consent-gated.',
-    oneLinePitch: validation.ok ? `${building} for ${who}.` : 'Complete the practice questions to create a local draft one-line pitch.',
+    notice: 'This is your first draft, built from your answers on this device. AI coaching can turn it into a sharper Founder Story Card. Sharing with West Peek is always optional and needs your separate consent.',
+    oneLinePitch: validation.ok ? `${stripEnd(building)} for ${stripEnd(who)}.` : 'Complete the practice questions to create your one-line pitch.',
     companySummary: building,
     whoItHelps: who,
     problem,
@@ -68,7 +73,7 @@ export function createLocalDraftStoryCard(answers) {
       ? 'Use the Story Strength Snapshot to see what needs sharpening before sharing.'
       : 'Complete all required answers before reviewing story gaps.',
     suggestedNextSteps: validation.ok
-      ? 'Review each section, tighten vague language, and generate the AI-enhanced Founder Story Card when providers are configured.'
+      ? 'Review each section, tighten vague language, then use AI coaching to build the sharper Founder Story Card.'
       : 'Finish the question flow first.',
     suggestedPeopleOrRelationships: sentenceFrom(normalized.help_needed),
     storyStrengthSignals: createStoryStrengthSignalsFromAnswers(normalized),
