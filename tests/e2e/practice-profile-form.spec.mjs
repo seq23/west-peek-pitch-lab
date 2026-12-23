@@ -110,9 +110,9 @@ async function servePlainForm(page, harness) {
     return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
   });
 }
-// force: Playwright's "is it still moving" check stalls for ~40 s with page scripts off. It is still a real
-// mouse click, and every caller asserts what the submit did.
-const send = (page) => page.getByRole('button', { name: /Continue to your first question/i }).click({ force: true });
+// Enter in the last box: the browser's own submit. A mouse click waits ~40 s for the button to settle when
+// page scripts are off, close to the test's 60 s limit.
+const send = (page) => page.getByLabel(/Company or project/i).press('Enter');
 async function fillAndSend(page) {
   await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
   await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
