@@ -186,7 +186,9 @@ for (const viewport of [{ width: 375, height: 560 }, { width: 390, height: 844 }
         await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
         await page.getByRole('textbox', { name: /^Email\b/i }).fill(FOUNDER.email);
         await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
-        await sendButton(page).tap({ timeout: 10_000 });
+        try { await sendButton(page).tap({ timeout: 6_000 }); } catch (e) { // DEBUG-TEMP
+          const dbg = []; for (let i = 0; i < 8; i += 1) { dbg.push(await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /Continue to your first/i.test(x.textContent)); const r = b.getBoundingClientRect(); const all = [...document.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().height > 0).slice(0, 400); return [Math.round(r.top * 10) / 10, Math.round(r.left * 10) / 10, Math.round(scrollY), document.documentElement.scrollHeight, Math.round(document.activeElement ? document.activeElement.getBoundingClientRect().top : -1), document.activeElement && document.activeElement.tagName, all.length].join(','); })); await page.waitForTimeout(250); }
+          throw new Error('DEBUGINFO ' + dbg.join(' | ')); }
         await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
         expect(harness.queue).toHaveLength(1);
       });
