@@ -154,7 +154,7 @@ for (const viewport of VIEWPORTS) {
         await open(page, { route: '/thank-you', seed: { [K.share]: { ok: true, reviewStatus: 'pending_network_review', contactCreated: false, intakeId: 'i-test-walk' } } });
         const status = page.locator('[data-thank-you-status]');
         await expect(status).toContainText('Thank you. Your Founder Story Card is with West Peek.');
-        await expect(status).toContainText('cannot promise a reply, a meeting or an intro');
+        await expect(status).toContainText('cannot promise a reply, a meeting, an intro or a personal Scooter review');
         await expect(page.locator('body')).not.toContainText(/pending_network_review|Intake status|Contact created/i);
         await expect(status.locator('a')).toHaveCount(1);
         await expect(page.locator('[data-scooter-companion-script]').first()).toContainText('Thank you for sharing your story');

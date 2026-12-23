@@ -4,11 +4,11 @@
 // Every sentence here is a claim about what the system does. What actually happens to a share
 // (functions/api/pitch/share.js): the card, the founder's details and the consents go into West Peek's
 // review queue in Network OS and onto the community sheet. No deck file and no video file is uploaded.
-// Nothing promises a reply, a meeting or an intro.
+// Nothing promises a reply, a meeting, an intro or a personal Scooter review.
 
 export const JOIN_COMMUNITY_URL = 'https://joinwestpeek.com/join';
 
-export const NO_PROMISE_COPY = 'We cannot promise a reply, a meeting or an intro.';
+export const NO_PROMISE_COPY = 'We cannot promise a reply, a meeting, an intro or a personal Scooter review.';
 
 export const DECK_CHECKBOX_COPY = 'Note on my card that I have a deck I can send. Pitch Lab does not upload the file itself, so you would send it yourself if the team asks.';
 

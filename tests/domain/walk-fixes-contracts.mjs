@@ -61,7 +61,7 @@ for (const [name, html] of [['share success', shareSuccessHtml()], ['thank-you c
   assert.ok(!CODES.test(visible(html)), `${name} shows no internal code`);
 }
 assert.match(thanks, /Thank you/);
-assert.match(thanks, /cannot promise a reply, a meeting or an intro/, 'promises nothing');
+assert.match(thanks, /cannot promise a reply, a meeting, an intro or a personal Scooter review/, 'promises nothing');
 assert.ok(!/guarantee|will (be )?(contact|introduce|hear)|within \d+ (hours|days)|we will reply/i.test(visible(thanks)), 'no false promise on the thank-you page');
 assert.equal((thanks.match(/<a /g) || []).length, 1, 'one next-step link on the thank-you page');
 assert.ok(thanks.includes(`href="${JOIN_COMMUNITY_URL}"`), 'the one link goes to the community');
