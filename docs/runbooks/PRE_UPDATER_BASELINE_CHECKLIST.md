@@ -65,7 +65,7 @@ Encrypted repo-authorized vault artifacts may be packaged only when the repo con
 
 ### Repo-specific encrypted continuity rule
 
-- [ ] `secrets/pitch-lab.env.vault.enc` is present; it is the repo-authorized encrypted continuity vault.
+- [ ] `secrets/pitch-lab.env.vault.enc` may be present locally but is gitignored and never tracked (`npm run validate:env` checks).
 - [ ] no decrypted Pitch Lab environment state is packaged.
 
 ## 5. Integrity and safety checks

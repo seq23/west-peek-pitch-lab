@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const root = process.cwd();
 const registryPath = path.join(root, 'config/env.registry.json');
@@ -47,9 +48,15 @@ if (registry) {
   }
 }
 
-if (!fs.existsSync(vaultPath)) {
-  failures.push('Missing encrypted env vault: secrets/pitch-lab.env.vault.enc');
-} else {
+// 23 Dec 2026 (security row 7): the encrypted vault file is public if committed, and anyone could try
+// to guess its password offline forever. It is LOCAL ONLY now: gitignored, never tracked. A fresh clone
+// (CI included) has no vault file, which is correct; the keys live in the one vault (see README).
+let trackedSecrets = '';
+try { trackedSecrets = execFileSync('git', ['ls-files', '--', 'secrets'], { cwd: root, encoding: 'utf8' }).trim(); }
+catch (error) { failures.push(`Could not ask git which secrets files are tracked (${error.message}); refusing to assume none`); }
+if (trackedSecrets) failures.push(`Encrypted vault files must not be tracked by git (they are public): ${trackedSecrets.split('\n').join(', ')}`);
+
+if (fs.existsSync(vaultPath)) {
   const envelope = readJson('secrets/pitch-lab.env.vault.enc');
   if (envelope) {
     for (const key of ['format', 'algorithm', 'kdf', 'salt', 'iv', 'authTag', 'ciphertext']) {
@@ -61,9 +68,11 @@ if (!fs.existsSync(vaultPath)) {
 }
 
 const gitignore = fs.existsSync(path.join(root, '.gitignore')) ? fs.readFileSync(path.join(root, '.gitignore'), 'utf8') : '';
-for (const pattern of ['.env', '.env.*', '!secrets/*.env.vault.enc', 'secrets/*.env.vault.json', '.env.vault.key']) {
+for (const pattern of ['.env', '.env.*', 'secrets/*.env.vault.enc', 'secrets/*.env.vault.json', '.env.vault.key']) {
   if (!gitignore.includes(pattern)) failures.push(`.gitignore missing env safety pattern: ${pattern}`);
 }
+
+if (gitignore.split('\n').some((line) => line.trim() === '!secrets/*.env.vault.enc')) failures.push('.gitignore re-allows the encrypted vault (!secrets/*.env.vault.enc); it must stay ignored');
 
 if (failures.length) {
   console.error('ENV CONTRACT VALIDATION FAILED');
