@@ -59,6 +59,14 @@ r = await submit(); assert.ok(saved(r)); assert.equal(H.queue.length, 1);
 H.reset();
 r = await submit({ ...FOUNDER, email: 'nokv@example.com' }, { env: { ...H.env, PITCH_LAB_LIMITS: undefined } });
 assert.equal(r.status, 503); assert.equal(H.writes(), 0);
+// 6a. A deploy with Network OS and the sheet switched off (the Cloudflare preview): nothing can be stored,
+// so the founder is told "not sent yet" (503) with their typing kept, never "We got it".
+H.reset();
+const { WP_NETWORK_OS_INTAKE_URL, WP_NETWORK_OS_INTAKE_SECRET, NETWORK_OS_HANDOFF_ENABLED, NETWORK_OS_PROFILE_CAPTURE_ENABLED, ...previewEnv } = H.env;
+r = await submit({ ...FOUNDER, email: 'preview@example.com' }, { env: previewEnv });
+assert.equal(r.status, 503); assert.ok(!saved(r), 'never "We got it" when nothing can be stored');
+assert.ok(r.html.includes('Your details were not sent yet.') && r.html.includes('value="preview@example.com"'));
+assert.equal(H.writes(), 0);
 // 6b. A browser that sends neither Origin nor Sec-Fetch-Site: only its Referer says where the form was.
 async function submitWithReferer(referer) {
   const headers = { 'content-type': 'application/x-www-form-urlencoded', 'cf-connecting-ip': `203.0.113.${(n += 1)}` };
