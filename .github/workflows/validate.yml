@@ -78,3 +78,31 @@ jobs:
         run: npx playwright test tests/e2e/practice-profile-form.spec.mjs --project=desktop-chromium --project=mobile-chromium
         env:
           CI: 'true'
+
+  # The hostile-walk fixes (23 Dec 2026) in a real browser on the built site: /story-card order and the
+  # restored saved card, Generate/Share disabled while they run and retryable, no developer codes,
+  # the thank-you page. Phone widths 320 and 390, light and dark. Network stubbed, no live writes.
+  walk-fixes:
+    name: walk fixes (browser)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the commit under test
+        uses: actions/checkout@v5
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies from the lockfile
+        run: npm ci
+
+      - name: Install the Chromium browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Walk the fixed pages at 320 and 390 px, light and dark
+        run: npx playwright test tests/e2e/walk-fixes.spec.mjs --project=desktop-chromium
+        env:
+          CI: 'true'

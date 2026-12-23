@@ -61,7 +61,9 @@ export function createLocalDraftStoryCard(answers) {
     aiEnhanced: false,
     shareEnabled: false,
     notice: 'This is your first draft, built from your answers on this device. AI coaching can turn it into a sharper Founder Story Card. Sharing with West Peek is always optional and needs your separate consent.',
-    oneLinePitch: validation.ok ? `${stripEnd(building)} for ${stripEnd(who)}.` : 'Complete the practice questions to create your one-line pitch.',
+    // The founder's own sentence, not two answers spliced into a new one ("... for TEST answer."):
+    // code cannot know how two free-text answers join, so "Who it helps" stays its own section.
+    oneLinePitch: validation.ok ? `${stripEnd(building)}.` : 'Complete the practice questions to create your one-line pitch.',
     companySummary: building,
     whoItHelps: who,
     problem,

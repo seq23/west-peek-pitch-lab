@@ -90,14 +90,14 @@ test.describe('Founder context and accessibility proof', () => {
     await expect(page.getByRole('navigation', { name: 'Session navigation' })).toContainText('Exit session');
     await expect(page.getByLabel('Session stage')).toContainText('Practice');
     await expect(page.getByRole('textbox', { name: /^Name\b/i })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: /^Work email/i })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /^Email/i })).toBeVisible();
     await expect(page.getByLabel(/Company or project/i)).toBeVisible();
 
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await expect(page.locator(':focus')).toBeVisible();
     await page.getByRole('textbox', { name: /^Name\b/i }).fill('Avery Founder');
-    await page.getByRole('textbox', { name: /^Work email/i }).fill('avery@example.com');
+    await page.getByRole('textbox', { name: /^Email/i }).fill('avery@example.com');
     await page.getByLabel(/Company or project/i).fill('ExampleCo');
     await page.getByRole('button', { name: /Continue to your first question/i }).focus();
     await page.keyboard.press('Enter');

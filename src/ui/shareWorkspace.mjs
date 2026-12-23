@@ -7,5 +7,5 @@ export function renderShareWorkspace() {
 }
 
 export function renderThankYouWorkspace() {
-  return `<div class="share-workspace"><div class="share-intro"><p class="eyebrow">Submission status</p><h2>Founder Story Card status</h2><p>This page only confirms a share after the app receives a confirmed response.</p></div><div data-thank-you-status><p class="phase-note">Checking this browser for a confirmed receipt…</p></div></div>`;
+  return `<div class="share-workspace"><div data-thank-you-status><p class="phase-note">Checking whether your card reached West Peek…</p></div></div>`;
 }

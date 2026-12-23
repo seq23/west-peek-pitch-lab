@@ -74,4 +74,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://pitch.joinwestpeek.com/sitemap.xml
+Sitemap: https://pitchlab.joinwestpeek.com/sitemap.xml

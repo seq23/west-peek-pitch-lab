@@ -28,7 +28,7 @@ export function renderScooterStage(route, { lobby = false } = {}) {
         </div>
       </div>
       <div class="scooter-stage-content">
-        <div class="scooter-stage-kicker"><span>Coaching room</span><span>${escapeAttribute(moment.label)}</span></div>
+        <div class="scooter-stage-kicker"><span>Coaching room</span> <span>${escapeAttribute(moment.label)}</span></div>
         <h2 id="${titleId}">Make the story easier to repeat.</h2>
         <p class="scooter-transcript" data-scooter-companion-script>${moment.script}</p>
         <p class="scooter-boundary">AI Scooter is an AI pitch-practice coach—not a live human reviewer or investment committee.</p>

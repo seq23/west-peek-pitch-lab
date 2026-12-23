@@ -1,5 +1,5 @@
 import { normalizeDisplayValue } from './normalizeDisplayValue.mjs';
-import { PITCH_QUESTIONS, validateAnswer, validatePitchAnswers, normalizeAnswer, countCompletedPitchAnswers } from './pitchQuestions.mjs';
+import { PITCH_QUESTIONS, validateAnswer, validatePitchAnswers, normalizeAnswer, countCompletedPitchAnswers, answerReadiness, questionCounterLabel, requiredQuestionTotal } from './pitchQuestions.mjs';
 import { createLocalDraftStoryCard } from './storyCard.mjs';
 import { copyTextToClipboard, formatStoryCardForClipboard } from './clipboard.mjs';
 import { DISCLOSURE_COPY } from './disclaimerModel.mjs';
@@ -34,18 +34,10 @@ function updateScooter(status, script) {
   if (scriptNode && script) scriptNode.textContent = script;
 }
 
-function answerReadiness(question, value) {
-  const length = normalizeAnswer(value).length;
-  if (question.required === false && length === 0) return { state: 'optional', copy: 'Optional — skip this or add useful context.' };
-  if (length >= question.minLength) return { state: 'ready', copy: 'Ready for the next question.' };
-  if (length >= Math.max(1, Math.floor(question.minLength * 0.55))) return { state: 'almost', copy: 'Almost there — add one specific detail.' };
-  return { state: 'start', copy: 'Start rough. Specific beats polished.' };
-}
-
 
 function updateDraftVisibility(answers = {}) {
   const count = countCompletedPitchAnswers(answers);
-  const requiredTotal = PITCH_QUESTIONS.filter((question) => question.required !== false).length;
+  const requiredTotal = requiredQuestionTotal();
   const optionalFilled = PITCH_QUESTIONS.some((question) => question.required === false && normalizeAnswer(answers?.[question.id]).length > 0);
   const progressCopy = optionalFilled ? `${count} story elements` : `${Math.min(count, requiredTotal)} of ${requiredTotal} required`;
   const panel = document.querySelector('[data-story-card-panel]');
@@ -158,6 +150,7 @@ function hydrateDeckContext(onContinue) {
   if (!root) return;
   root.hidden = false;
   setPracticePhase('deck');
+  updateScooter(SCOOTER_COMPANION_STATES.deck_context_optional, 'A deck is optional background. Add one, or continue without it.');
   const deck = loadJson(STORAGE_DECK_CONTEXT_KEY, null);
   const continueIntoPractice = () => {
     root.hidden = true;
@@ -186,15 +179,16 @@ function renderStep(root, state) {
   root.hidden = false;
   const question = PITCH_QUESTIONS[state.index];
   const answer = state.answers[question.id] || '';
-  const progress = `${state.index + 1} of ${PITCH_QUESTIONS.length}`;
+  const isLast = state.index === PITCH_QUESTIONS.length - 1;
   const isMidpoint = state.index === 3;
-  const prompt = isMidpoint ? 'The shape is forming. Now make the pain specific and the proof concrete.' : question.helper;
-  updateScooter(isMidpoint ? SCOOTER_COMPANION_STATES.midpoint_checkin_ready : SCOOTER_COMPANION_STATES.practice_listening, prompt);
-  const readiness = answerReadiness(question, answer);
-  root.innerHTML = `<section class="practice-flow coaching-thread" aria-labelledby="practice-step-title" data-answer-readiness="${readiness.state}"><div class="progress-row"><span>Question ${escapeHtml(progress)}${question.required === false ? ' · optional' : ''}</span><progress max="${PITCH_QUESTIONS.length}" value="${state.index + 1}"></progress></div>${isMidpoint ? '<div class="chat-message ai-message" data-midpoint-checkin><strong>AI Scooter</strong><p>I’m hearing the shape of it. Now sharpen the pain and proof.</p></div>' : ''}<div class="chat-message ai-message"><strong>AI Scooter</strong><h2 id="practice-step-title">${escapeHtml(question.label)}</h2><p>${escapeHtml(prompt)}</p>${question.required === false ? '<span class="session-pill">Optional context</span>' : ''}</div><form data-practice-form novalidate><label class="sr-only" for="answer">Your answer</label><textarea id="answer" name="answer" rows="7" minlength="${question.minLength}" maxlength="${question.maxLength}" placeholder="Give Scooter the rough version. You can make it polished later.">${escapeHtml(answer)}</textarea><div class="answer-meta"><span data-readiness-copy>${escapeHtml(readiness.copy)}</span><span><span data-count>${normalizeAnswer(answer).length}</span> / ${question.maxLength}</span></div>${renderQuestionHelp(question)}<p class="field-error" data-error hidden></p><div class="actions question-actions"><button type="button" class="button secondary" data-back ${state.index === 0 ? 'disabled' : ''}>Back</button><button type="submit" class="button primary" data-next-question>${state.index === PITCH_QUESTIONS.length - 1 ? 'Create my Founder Story Card' : (question.required === false ? 'Skip or finish' : 'Continue')}</button></div></form><p class="answer-privacy">Saved in this browser while you practice. Nothing is shared unless you explicitly submit the finished card.</p></section>`;
+  // The check-in is a note from Scooter beside the question; it never replaces the question's own helper.
+  const prompt = question.helper;
+  updateScooter(isMidpoint ? SCOOTER_COMPANION_STATES.midpoint_checkin_ready : SCOOTER_COMPANION_STATES.practice_listening, isMidpoint ? 'The shape is forming. Now make the pain specific and the proof concrete.' : prompt);
+  const readiness = answerReadiness(question, answer, { isLast });
+  root.innerHTML = `<section class="practice-flow coaching-thread" aria-labelledby="practice-step-title" data-answer-readiness="${readiness.state}"><div class="progress-row"><span>${escapeHtml(questionCounterLabel(state.index))}</span><progress max="${PITCH_QUESTIONS.length}" value="${state.index + 1}"></progress></div>${isMidpoint ? '<div class="chat-message ai-message" data-midpoint-checkin><strong>AI Scooter</strong><p>I’m hearing the shape of it. Now sharpen the pain and proof.</p></div>' : ''}<div class="chat-message ai-message"><strong>AI Scooter</strong><h2 id="practice-step-title">${escapeHtml(question.label)}</h2><p>${escapeHtml(prompt)}</p>${question.required === false ? '<span class="session-pill">Optional context</span>' : ''}</div><form data-practice-form novalidate><label class="sr-only" for="answer">Your answer</label><textarea id="answer" name="answer" rows="7" minlength="${question.minLength}" maxlength="${question.maxLength}" placeholder="Give Scooter the rough version. You can make it polished later.">${escapeHtml(answer)}</textarea><div class="answer-meta"><span data-readiness-copy>${escapeHtml(readiness.copy)}</span><span><span data-count>${normalizeAnswer(answer).length}</span> / ${question.maxLength}</span></div>${renderQuestionHelp(question)}<p class="field-error" data-error hidden></p><div class="actions question-actions"><button type="button" class="button secondary" data-back ${state.index === 0 ? 'disabled' : ''}>Back</button><button type="submit" class="button primary" data-next-question>${state.index === PITCH_QUESTIONS.length - 1 ? 'Create my Founder Story Card' : (question.required === false ? 'Skip or finish' : 'Continue')}</button></div></form><p class="answer-privacy">Saved in this browser while you practice. Nothing is shared unless you explicitly submit the finished card.</p></section>`;
   const textarea = root.querySelector('textarea'); const count = root.querySelector('[data-count]'); const error = root.querySelector('[data-error]');
   textarea.focus({ preventScroll: true });
-  textarea.addEventListener('input', () => { const normalizedLength = normalizeAnswer(textarea.value).length; count.textContent = String(normalizedLength); error.hidden = true; state.answers[question.id] = textarea.value; saveAnswers(state.answers); updateStoryPreview(state.answers); const readiness = answerReadiness(question, textarea.value); const section = root.querySelector('.practice-flow'); const readinessCopy = root.querySelector('[data-readiness-copy]'); if (section) section.dataset.answerReadiness = readiness.state; if (readinessCopy) readinessCopy.textContent = readiness.copy; });
+  textarea.addEventListener('input', () => { const normalizedLength = normalizeAnswer(textarea.value).length; count.textContent = String(normalizedLength); error.hidden = true; state.answers[question.id] = textarea.value; saveAnswers(state.answers); updateStoryPreview(state.answers); const readiness = answerReadiness(question, textarea.value, { isLast }); const section = root.querySelector('.practice-flow'); const readinessCopy = root.querySelector('[data-readiness-copy]'); if (section) section.dataset.answerReadiness = readiness.state; if (readinessCopy) readinessCopy.textContent = readiness.copy; });
   root.querySelector('[data-back]')?.addEventListener('click', () => { if (state.index > 0) { state.index -= 1; renderStep(root, state); } });
   root.querySelector('[data-practice-form]').addEventListener('submit', (event) => { event.preventDefault(); const result = validateAnswer(question, textarea.value); if (!result.ok) { error.textContent = result.message; error.hidden = false; return; } state.answers[question.id] = normalizeAnswer(textarea.value); saveAnswers(state.answers); updateStoryPreview(state.answers); if (state.index < PITCH_QUESTIONS.length - 1) { state.index += 1; renderStep(root, state); return; } renderComplete(root, state.answers); });
 }

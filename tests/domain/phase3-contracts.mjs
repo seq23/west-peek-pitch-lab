@@ -39,7 +39,7 @@ assert.equal(card.status, 'local_draft_complete');
 assert.equal(card.aiEnhanced, false);
 assert.equal(card.shareEnabled, false);
 assert.match(card.notice, /first draft, built from your answers/i);
-assert.match(card.oneLinePitch, /for/i);
+assert.equal(card.oneLinePitch, `${answers.what_building.replace(/[.!?\s]+$/, '')}.`, 'the one-liner is the founder\'s own sentence, never two answers spliced with "for"');
 assert.equal(PHASE_3_CONSENT_STATE.canShareWithWestPeek, false);
 assert.equal(PHASE_3_CONSENT_STATE.emailCardEnabled, false);
 

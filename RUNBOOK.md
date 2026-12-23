@@ -9,7 +9,7 @@ Scooter"). Partners call it "pitch lab", "pitchlab", "Pitch Lab" or "the pitch s
 
 | | |
 |---|---|
-| Hosts | https://pitch.joinwestpeek.com (canonical, `src/runtime/canonicalUrls.mjs`), https://pitchlab.joinwestpeek.com, west-peek-pitch-lab.pages.dev (noindex, `functions/_middleware.js`) |
+| Hosts | https://pitchlab.joinwestpeek.com (canonical, `src/runtime/canonicalUrls.mjs`), https://pitch.joinwestpeek.com (also answers 200, no redirect yet), west-peek-pitch-lab.pages.dev (noindex, `functions/_middleware.js`) |
 | Platform | Cloudflare **Pages** project `west-peek-pitch-lab` (`wrangler.toml`: `pages_build_output_dir = "dist"`) — not a Worker |
 | Build | `npm run build` → `scripts/build-static-app.mjs` renders every route in `src/runtime/phase2Routes.mjs` through `src/ui/appShell.mjs` into `dist/` (gitignored; Pages builds it) |
 | Pages / copy | `src/ui/` (page renderers), `src/styles.css`, `src/config/lockedCopy.json` (canonical copy), `public/assets/` |
@@ -52,7 +52,7 @@ A sheet failure never reaches the founder; it is reported as `sheet` in the resp
 6. `~/bin/land <pr>` verifies green, squash-merges, watches `main`.
 7. Prove it live: the "Cloudflare Pages" check-run on the merge commit succeeded
    (`gh api repos/seq23/west-peek-pitch-lab/commits/<sha>/check-runs`), then
-   `curl -sI https://pitch.joinwestpeek.com/` and curl the changed route.
+   `curl -sI https://pitchlab.joinwestpeek.com/` and curl the changed route.
 
 ## How it deploys
 Cloudflare Pages Git integration builds `main` on every push (`npm run build`, output `dist/`) and
