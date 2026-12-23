@@ -60,7 +60,7 @@ test('the profile form POSTs to the capture route with no page errors and nothin
   expect(String(body.submissionId || '')).toMatch(/^[A-Za-z0-9_-]{16,}$/);
 
   // The page moved on to the saved status, so the app really ran after the submit.
-  await expect(page.locator('[data-profile-sync-status]')).toContainText(/Profile saved to West Peek|We received your details/i);
+  await expect(page.locator('[data-profile-sync-status]')).toContainText(/Profile saved with West Peek|We received your details/i);
 
   const leaked = (text) => /test-founder|TEST(\+|%20|\s)Founder|TEST(\+|%20|\s)Co\b/i.test(decodeURIComponent(text.replace(/\+/g, '%20')));
   expect(allRequests.filter((r) => leaked(r.url)), 'no request URL carries the founder name, email or company').toEqual([]);
