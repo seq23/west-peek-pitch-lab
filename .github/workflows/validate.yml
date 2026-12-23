@@ -50,3 +50,31 @@ jobs:
 
       - name: Run the full validation suite
         run: npm run validate:all
+
+  # A real browser loads the BUILT /practice/ page and submits the founder-profile form (network stubbed,
+  # no live writes). Added 22 Dec 2026 after a missing import made the form fall back to a GET for two
+  # hours while every contract test stayed green. See tests/e2e/practice-profile-form.spec.mjs.
+  practice-profile-form:
+    name: practice profile form (browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the commit under test
+        uses: actions/checkout@v5
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies from the lockfile
+        run: npm ci
+
+      - name: Install the Chromium browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Load /practice/ in a browser and submit the profile form
+        run: npx playwright test tests/e2e/practice-profile-form.spec.mjs --project=desktop-chromium --project=mobile-chromium
+        env:
+          CI: 'true'
