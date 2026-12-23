@@ -501,3 +501,5 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 /* The story card is filled in from this browser after load. The panels under it wait (hidden, same place) until it has its final height, so nothing visible moves; a 3 s fallback shows them if the script never runs. */
 .story-review-layout:not(.is-ready) > :not(.story-card-stage) { visibility: hidden; animation: story-panels-fallback 0s linear 3s forwards; }
 @keyframes story-panels-fallback { to { visibility: visible; } }
+/* The thank-you card is filled in from this browser after load and is far taller than its one-line placeholder. On a phone the footer used to drop down the page when it arrived (layout shift 0.117 at 390 px in the scroll walk), so the place is held. */
+@media (max-width: 720px) { [data-thank-you-status] { min-height: 28rem; } }
