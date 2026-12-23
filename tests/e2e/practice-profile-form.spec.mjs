@@ -184,9 +184,14 @@ for (const viewport of [{ width: 375, height: 560 }, { width: 390, height: 844 }
         await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
         await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
         await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
+        const ev = []; const t0 = Date.now(); const at = () => Date.now() - t0; // DEBUG-TEMP
+        page.on('request', (r) => ev.push(at() + ' req ' + r.method() + ' ' + new URL(r.url()).pathname)); // DEBUG-TEMP
+        page.on('response', (r) => ev.push(at() + ' res ' + r.status() + ' ' + new URL(r.url()).pathname)); // DEBUG-TEMP
+        page.on('requestfailed', (r) => ev.push(at() + ' fail ' + new URL(r.url()).pathname)); // DEBUG-TEMP
+        page.on('framenavigated', (fr) => ev.push(at() + ' nav ' + new URL(fr.url()).pathname)); // DEBUG-TEMP
         try { await sendButton(page).tap({ timeout: 4_000 }); } catch (e) { // DEBUG-TEMP
-          const info = await page.evaluate(() => new Promise((res) => { const b = [...document.querySelectorAll('button')].find((x) => /Continue to your first/i.test(x.textContent)); const out = []; let n = 0; const f = () => { const r = b.getBoundingClientRect(); out.push([Math.round(r.x * 10) / 10, Math.round(r.y * 10) / 10, Math.round(r.width), Math.round(r.height), Math.round(scrollY)]); if (++n < 12) requestAnimationFrame(f); else res({ out, anims: document.getAnimations().map((a) => (a.effect?.target?.className || a.effect?.target?.tagName) + ':' + (a.animationName || a.transitionProperty)), vh: innerHeight, dh: document.documentElement.scrollHeight, sheet: [...document.querySelectorAll('.scooter-stage')].map((s) => s.className + '|' + getComputedStyle(s).display) }); }; requestAnimationFrame(f); }));
-          throw new Error('DEBUGINFO ' + JSON.stringify(info)); } // DEBUG-TEMP
+          await page.waitForTimeout(3000); // DEBUG-TEMP
+          throw new Error('DEBUGINFO ' + String(e.message).split('\n').slice(0, 3).join('/') + ' EVENTS ' + ev.slice(0, 40).join(' ; ')); } // DEBUG-TEMP
         await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
         expect(harness.queue).toHaveLength(1);
       });

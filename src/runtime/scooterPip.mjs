@@ -61,7 +61,7 @@ export function setupPip({ stage, phone, win, playMoment }) {
   function obstacles() {
     const out = [];
     const active = document.activeElement;
-    if (active && active !== document.body && !stage.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) out.push(active.getBoundingClientRect());
+    if (active && active !== document.body && active !== document.documentElement && !stage.contains(active)) out.push(active.getBoundingClientRect()); // any focused control: a field, a link, a button
     for (const el of document.querySelectorAll('[data-scooter-step], .button.primary')) {
       if (stage.contains(el) || el.closest('[hidden]')) continue;
       const r = el.getBoundingClientRect();
