@@ -330,7 +330,7 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 .footer-brand strong, .footer-brand p { display: block; color: var(--wp-white); }
 .footer-brand p { margin: 0.2rem 0 0; color: rgba(255,255,255,0.66); font-size: 0.88rem; }
 .site-footer nav { flex-wrap: wrap; justify-content: flex-end; }
-.site-footer nav a { color: rgba(255,255,255,0.68); }
+.site-footer nav a { color: rgba(255,255,255,0.68); display: inline-flex; align-items: center; min-height: 44px; }
 .site-footer nav a:hover { color: var(--wp-white); background: rgba(255,255,255,0.08); }
 
 /* Compatibility anchors retained for validators; they do not define the product layout. */
