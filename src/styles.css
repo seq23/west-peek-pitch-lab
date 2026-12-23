@@ -231,7 +231,7 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
   .scooter-stage-session { --pip: 96px; }
   .scooter-stage-session.is-open { grid-template-columns: 1fr; min-height: 0; }
   .scooter-stage-session.is-open .scooter-stage-visual { min-height: 0; padding: 0.6rem; }
-  .scooter-stage-session:not(.is-open) { display: block; height: 0; min-height: 0; margin: 0 auto; padding: 0; overflow: visible; z-index: auto; border: 0; border-radius: 0; background: none; box-shadow: none; transition: none; }
+  .scooter-stage-session:not(.is-open) { display: block; position: absolute; width: 0; height: 0; min-height: 0; margin: 0; padding: 0; overflow: visible; z-index: auto; border: 0; border-radius: 0; background: none; box-shadow: none; transition: none; }
   .scooter-stage-session:not(.is-open) .scooter-stage-content { display: none; }
   .scooter-stage-session:not(.is-open) .scooter-stage-visual { position: fixed; z-index: 60; top: var(--pip-t); right: var(--pip-r); bottom: var(--pip-b); left: var(--pip-l); width: var(--pip); height: var(--pip); min-height: 0; padding: 0; gap: 0; overflow: hidden; border: 1px solid rgba(255,255,255,0.28); border-radius: 14px; box-shadow: 0 8px 26px rgba(0,0,0,0.45); transform: translate(var(--pip-dx), var(--pip-dy)); touch-action: none; cursor: grab; }
   .scooter-stage-session:not(.is-open) .call-window { flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; max-width: none; margin: 0; aspect-ratio: auto; border-radius: 0; }
