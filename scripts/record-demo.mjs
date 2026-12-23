@@ -95,7 +95,7 @@ async function recordCut(browser, { name, width, height }) {
   await sleep(600);
   await caption('Start with your name and company');
   await type(page.getByRole('textbox', { name: /^Name\b/i }), FOUNDER.name);
-  await type(page.getByRole('textbox', { name: /^Work email\b/i }), FOUNDER.email);
+  await type(page.getByRole('textbox', { name: /^Email\b/i }), FOUNDER.email);
   await type(page.getByLabel('Company or project'), FOUNDER.company);
   await shot('profile');
   await tap(page.getByRole('button', { name: /Continue to your first question/i }));

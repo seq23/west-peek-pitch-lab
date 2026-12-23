@@ -95,7 +95,7 @@ for (const viewport of VIEWPORTS) {
       await check('02-practice-profile');
       // 3. the profile form, a marked TEST entry
       await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
-      await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
+      await page.getByRole('textbox', { name: /^Email\b/i }).fill(FOUNDER.email);
       await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
       await page.getByRole('button', { name: /Continue to your first question/i }).click();
       await expect(page.locator('[data-profile-sync-status]')).toContainText(/Profile saved with West Peek|We received your details/i);

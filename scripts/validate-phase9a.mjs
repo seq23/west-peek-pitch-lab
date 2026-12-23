@@ -10,7 +10,7 @@ const failures = [];
 const distFiles = ['index.html', 'practice/index.html', 'story-card/index.html', 'share/index.html', 'thank-you/index.html'].map((rel) => path.join(root, 'dist', rel));
 for (const file of distFiles) if (!fs.existsSync(file)) failures.push(`Missing built route (build first): ${path.relative(root, file)}`);
 const combinedBuilt = distFiles.filter((file) => fs.existsSync(file)).map((file) => fs.readFileSync(file, 'utf8')).join('\n');
-const runtime = ['src/runtime/storyCard.mjs', 'src/runtime/aiStoryCardClient.mjs', 'src/runtime/shareFlow.mjs', 'src/runtime/clipboard.mjs', 'src/ui/appShell.mjs']
+const runtime = ['src/runtime/storyCard.mjs', 'src/runtime/aiStoryCardClient.mjs', 'src/runtime/shareFlow.mjs', 'src/runtime/shareCopy.mjs', 'src/runtime/clipboard.mjs', 'src/ui/appShell.mjs']
   .map((file) => fs.readFileSync(path.join(root, file), 'utf8')).join('\n');
 const combined = `${combinedBuilt}\n${runtime}`;
 

@@ -15,7 +15,7 @@ on:
       base_url:
         description: 'Site to walk'
         required: false
-        default: 'https://pitch.joinwestpeek.com'
+        default: 'https://pitchlab.joinwestpeek.com'
 
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
         env:
           CI: 'true'
           PLAYWRIGHT_SKIP_WEBSERVER: ${{ github.event_name == 'pull_request' && 'false' || 'true' }}
-          PLAYWRIGHT_BASE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:4173' || inputs.base_url || 'https://pitch.joinwestpeek.com' }}
+          PLAYWRIGHT_BASE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:4173' || inputs.base_url || 'https://pitchlab.joinwestpeek.com' }}
       - name: Upload the report and screenshots
         if: always()
         uses: actions/upload-artifact@v4
