@@ -110,11 +110,14 @@ async function servePlainForm(page, harness) {
     return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
   });
 }
+// force: Playwright's "is it still moving" check stalls for ~40 s with page scripts off. It is still a real
+// mouse click, and every caller asserts what the submit did.
+const send = (page) => page.getByRole('button', { name: /Continue to your first question/i }).click({ force: true });
 async function fillAndSend(page) {
   await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
   await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
   await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
-  await page.getByRole('button', { name: /Continue to your first question/i }).click();
+  await send(page);
 }
 
 test.describe('with JavaScript off', () => {
@@ -141,7 +144,7 @@ test.describe('with JavaScript off', () => {
     await expect(page.getByRole('heading', { name: 'Your details were not sent yet.' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: /^Work email\b/i })).toHaveValue(FOUNDER.email);
     harness.state.down = false;
-    await page.getByRole('button', { name: /Continue to your first question/i }).click();
+    await send(page);
     await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
     expect(harness.queue).toHaveLength(1);
   });
