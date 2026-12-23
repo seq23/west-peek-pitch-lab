@@ -139,7 +139,7 @@ test.describe('with JavaScript off', () => {
     await page.goto('/practice/');
     await fillAndSend(page);
     await page.waitForLoadState('load');
-    const shown = (await page.locator('h1, h2').allInnerTexts()).join(' | ');
+    const shown = (await page.locator('h1, h2').allInnerTexts().catch(() => [])).join(' | ');
     await expect(page.getByRole('heading', { name: 'You are on the founder network.' }), `the page showed: ${shown}`).toBeVisible();
     expect(harness.queue).toHaveLength(1);
     expect(harness.queue[0].founder).toMatchObject({ name: FOUNDER.name, email: FOUNDER.email, company_name: FOUNDER.company });
@@ -218,7 +218,8 @@ test('the founder-network box starts unticked, and leaving it unticked sends not
   await expect(page.locator('[data-profile-sync-status]')).toContainText(/Not on the West Peek founder network/i);
   await expect(page.locator('[data-profile-form]'), 'the founder moves on and can practice').toBeHidden();
   expect(toWestPeek, 'nothing about the founder was sent to West Peek').toEqual([]);
-  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /lead|queue|profile/i.test(k) && /test-founder/.test(localStorage.getItem(k) || '')))).toEqual([]);
+  // The page keeps the founder's own profile in this browser by design (that is what the privacy copy says); what must not exist is a queued lead waiting to be sent.
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /lead|queue/i.test(k) && /test-founder/.test(localStorage.getItem(k) || '')))).toEqual([]);
 });
 
 test.describe('with JavaScript off and the box unticked', () => {
@@ -227,9 +228,13 @@ test.describe('with JavaScript off and the box unticked', () => {
     const harness = createPlainFormHarness();
     await servePlainForm(page, harness);
     await page.goto('/practice/');
-    await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
+    const name = page.getByRole('textbox', { name: /^Name\b/i });
+    await press(name);
+    await name.fill(FOUNDER.name);
     await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
     await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
+    await expect(optIn(page), 'the box is on screen and unticked').not.toBeChecked();
+    await optIn(page).scrollIntoViewIfNeeded();
     await send(page);
     await expect(page.getByRole('heading', { name: 'Nothing was sent to West Peek.' })).toBeVisible();
     expect(harness.writes()).toBe(0);
