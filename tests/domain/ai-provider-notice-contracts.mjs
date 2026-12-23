@@ -74,6 +74,14 @@ assert.ok(ttl === 3600 && /one hour/i.test(retention), `/privacy retention wordi
 const cacheTtl = Number(/const CACHE_TTL_SECONDS = ([\d* ]+);/.exec(fs.readFileSync(path.join(root, "src/server/security/paidEndpointGuard.mjs"), "utf8"))?.[1].split("*").reduce((x, y) => x * Number(y), 1));
 assert.ok(cacheTtl === 7 * 86400 && /seven days/i.test(retention), `/privacy render-cache wording does not match CACHE_TTL_SECONDS (${cacheTtl}s)`);
 
+// 3b. Her legal call, 23 Dec 2026: the privacy chip says WHO receives what is shared, on every page that carries it. The old
+// "Shared only if you choose" is gone (it did not say with whom).
+for (const route of ['/', '/practice']) {
+  const text = toText(renderPage(route));
+  assert.ok(/Shared with West Peek only if you choose/.test(text), `${route} does not say "Shared with West Peek only if you choose"`);
+  assert.ok(!/Shared only if you choose/i.test(text), `${route} still says "Shared only if you choose"`);
+}
+
 // 4. Still-true local camera claim kept.
 assert.ok(/recording stays in your browser/i.test(toText(storyHtml)), 'local camera practice claim disappeared from /story-card');
 
