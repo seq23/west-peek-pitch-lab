@@ -174,9 +174,13 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 }
 .scooter-stage-lobby { grid-template-columns: 1fr; align-self: stretch; min-height: 500px; }
 .scooter-stage-session { z-index: 35; width: min(var(--max), 100%); margin: 0 auto; min-height: 245px; transition: min-height 180ms ease, grid-template-columns 180ms ease; }
-/* Sticky only once the page script has run (it adds is-live and can then shrink the panel to is-compact).
-   Without the script the panel scrolls away and never covers the form fields or the send button. */
-.scooter-stage-session.is-live { position: sticky; top: calc(var(--header-height) + 0.75rem); }
+/* The dock never changes size because of scrolling: a shrinking sticky panel collapses the layout under the
+   reader (CLS 0.35 and a 250 px scroll jump, measured 23 Dec 2026). Tablet and desktop open expanded and
+   scroll away like any section; once the founder taps Minimize it becomes a sticky compact bar. Phones
+   start compact from the first paint (CSS only) and open to full size only on a tap.
+   Sticky only once the page script has run (it adds is-live), so without the script the panel never
+   covers the form fields or the send button. */
+.scooter-stage-session.is-live.is-compact { position: sticky; top: calc(var(--header-height) + 0.75rem); }
 .scooter-stage-visual { position: relative; min-height: inherit; overflow: hidden; background: #0b0a09; }
 .scooter-stage-photo { width: 100%; height: 100%; min-height: inherit; object-fit: cover; object-position: center 18%; display: block; }
 .scooter-stage-presence { position: absolute; left: 0.85rem; right: 0.85rem; bottom: 0.85rem; display: flex; align-items: center; gap: 0.55rem; min-width: 0; padding: 0.65rem 0.75rem; border: 1px solid rgba(255,255,255,0.17); border-radius: 14px; background: rgba(0,0,0,0.62); backdrop-filter: blur(12px); font-size: 0.82rem; font-weight: 800; }
@@ -384,10 +388,12 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
   .scooter-stage-session .scooter-stage-content h2, .scooter-stage-session .scooter-boundary, .scooter-stage-session .scooter-stage-kicker { display: none; }
   .scooter-stage-session .scooter-transcript { max-height: 3.2em; overflow: hidden; padding: 0.45rem 0.65rem; font-size: 0.86rem; }
   .scooter-stage-session .stage-toggle { margin-top: 0.35rem; font-size: 0.74rem; }
-  .scooter-stage-session:not(.is-compact) { grid-template-columns: 1fr; min-height: 410px; }
-  .scooter-stage-session:not(.is-compact) .scooter-stage-visual { min-height: 270px; }
-  .scooter-stage-session:not(.is-compact) .scooter-stage-content h2, .scooter-stage-session:not(.is-compact) .scooter-boundary, .scooter-stage-session:not(.is-compact) .scooter-stage-kicker { display: block; }
-  .scooter-stage-session:not(.is-compact) .scooter-transcript { max-height: none; }
+  .scooter-stage-session.is-live:not(.is-expanded) { position: sticky; top: 0.5rem; }
+  .scooter-stage-session.is-live.is-expanded { position: static; }
+  .scooter-stage-session.is-expanded { grid-template-columns: 1fr; min-height: 410px; }
+  .scooter-stage-session.is-expanded .scooter-stage-visual { min-height: 270px; }
+  .scooter-stage-session.is-expanded .scooter-stage-content h2, .scooter-stage-session.is-expanded .scooter-boundary, .scooter-stage-session.is-expanded .scooter-stage-kicker { display: block; }
+  .scooter-stage-session.is-expanded .scooter-transcript { max-height: none; }
   .session-context-bar { grid-template-columns: 1fr; }
   .session-context-meta { justify-content: flex-start; }
   .session-context-bar > p { grid-column: auto; }

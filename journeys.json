@@ -1,0 +1,4 @@
+{
+  "note": "Walk allow-list: third-party noise only, by name, with the reason beside it. No blanket ignore.",
+  "allow": []
+}
