@@ -18,8 +18,8 @@ const routeMeta = {
   '/practice': { title: 'Practice with AI Scooter' },
   '/story-card': { title: 'Founder Story Card' },
   '/share': { title: 'Share with West Peek' },
-  '/thank-you': { title: 'Submission status' },
   '/privacy': { title: 'Privacy', eyebrow: 'Practice first. Consent before sharing.', deck: 'Pitch Lab keeps the basic profile you type in your own browser. West Peek receives your name, email and company only if you tick the founder-network box, and your pitch answers only if you choose to share your Founder Story Card. To write the card, your answers are sent to outside AI services that may keep and use them to train their models under their own terms (named below).' },
+  '/thank-you': { title: 'Thank you' },
   '/terms': { title: 'Terms', eyebrow: 'AI coaching, not investment decisioning', deck: `${DISCLOSURES.aiScooter} ${DISCLOSURES.noGuarantee}` },
   '/ai-disclosure': { title: 'AI Disclosure', eyebrow: 'AI Scooter is AI', deck: 'AI Scooter is an AI pitch-practice coach. Outputs may be incomplete or inaccurate. Review anything important before using or sharing it.' },
   '/founder-network-notice': { title: 'Founder Network Notice', eyebrow: 'Relationship routing, not a funding application', deck: 'Sharing a Founder Story Card is optional. West Peek may or may not follow up. The card supports network review and relationship routing only.' },
@@ -126,10 +126,10 @@ function demoScript(route) {
 function renderRouteContent(route) {
   if (route === '/') return renderHomeLanding({ scooterStage: renderScooterStage('/', { lobby: true }), demo: loadDemoManifest() });
   if (route === '/how-it-works') return `${renderHowItWorks({ scooterStage: renderScooterStage('/', { lobby: true }), demo: loadDemoManifest() })}${disclosurePanel(route)}`;
-  if (route === '/practice') return `${renderSessionFrame({ route, eyebrow: 'Step 1 of 3', title: 'Build the story with Scooter.', description: 'Start with basic founder context, then answer one focused question at a time.', progress: 'Practice · 8 prompts', content: renderPracticeWorkspace() })}${disclosurePanel(route)}`;
+  if (route === '/practice') return `${renderSessionFrame({ route, eyebrow: 'Step 1 of 3', title: 'Build the story with Scooter.', description: 'Start with basic founder context, then answer one focused question at a time.', progress: 'Practice · 7 questions + 1 optional', content: renderPracticeWorkspace() })}${disclosurePanel(route)}`;
   if (route === '/story-card') return `${renderSessionFrame({ route, eyebrow: 'Step 2 of 3', title: 'Review your Founder Story Card.', description: 'See the story you built, sharpen it with AI coaching, and rehearse it out loud.', progress: 'Review · Founder Story Card', content: renderStoryReviewWorkspace() })}${disclosurePanel(route)}`;
   if (route === '/share') return `${renderSessionFrame({ route, eyebrow: 'Step 3 of 3', title: 'Choose what happens next.', description: 'Review the completed card and share it with West Peek only if you are ready.', progress: 'Share · Consent required', content: renderShareWorkspace() })}${disclosurePanel(route)}`;
-  if (route === '/thank-you') return `${renderSessionFrame({ route, eyebrow: 'Session status', title: 'Your submission status.', description: 'A confirmed receipt is required before Pitch Lab says anything was shared.', progress: 'Status', content: renderThankYouWorkspace() })}${disclosurePanel(route)}`;
+  if (route === '/thank-you') return `${renderSessionFrame({ route, eyebrow: 'Step 3 of 3 · Shared', title: 'Your Founder Story Card.', description: 'Here is what happened with your share.', progress: 'Done', content: renderThankYouWorkspace() })}${disclosurePanel(route)}`;
   if (route === '/delete-my-info') return `${policyPage(route)}<div data-delete-my-info-root>${deleteMyInfoCardHtml(0)}</div>${disclosurePanel(route)}`;
   return `${policyPage(route)}${disclosurePanel(route)}`;
 }

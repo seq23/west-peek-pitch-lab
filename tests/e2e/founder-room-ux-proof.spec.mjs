@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 async function startPractice(page) {
   await page.goto('/practice');
   await page.getByRole('textbox', { name: /^Name$/i }).fill('Avery Founder');
-  await page.getByRole('textbox', { name: /^Work email$/i }).fill('avery@example.com');
+  await page.getByRole('textbox', { name: /^Email$/i }).fill('avery@example.com');
   await page.getByRole('textbox', { name: /^Company or project$/i }).fill('ExampleCo');
   await page.getByRole('button', { name: /Continue to your first question/i }).click();
   await expect(page.getByRole('heading', { name: /Have a deck handy/i })).toBeVisible();
@@ -43,7 +43,7 @@ test.describe('Persistent founder coaching room UX proof', () => {
     await expect(page.locator('[data-practice-root]')).toBeHidden();
 
     await page.getByRole('textbox', { name: /^Name$/i }).fill('Avery Founder');
-    await page.getByRole('textbox', { name: /^Work email$/i }).fill('avery@example.com');
+    await page.getByRole('textbox', { name: /^Email$/i }).fill('avery@example.com');
     await page.getByRole('textbox', { name: /^Company or project$/i }).fill('ExampleCo');
     await page.getByRole('button', { name: /Continue to your first question/i }).click();
 

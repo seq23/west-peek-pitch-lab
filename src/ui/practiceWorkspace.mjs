@@ -17,11 +17,11 @@ export function renderPracticeWorkspace() {
       <aside class="story-draft-panel story-card-stage" data-story-card-panel aria-labelledby="story-draft-title" hidden>
         <div class="draft-panel-heading">
           <div><p class="eyebrow">Live draft</p><h2 id="story-draft-title">Founder Story Card</h2></div>
-          <span data-draft-progress>0 of 8</span>
+          <span data-draft-progress>0 of 7 required</span>
         </div>
         <div data-story-card-preview></div>
       </aside>
-      <button class="mobile-draft-trigger" type="button" data-story-draft-trigger aria-controls="story-draft-sheet" aria-expanded="false" hidden>Founder Story Card <span data-mobile-draft-progress>0 of 8</span></button>
+      <button class="mobile-draft-trigger" type="button" data-story-draft-trigger aria-controls="story-draft-sheet" aria-expanded="false" hidden>Founder Story Card <span data-mobile-draft-progress>0 of 7 required</span></button>
       <div class="draft-sheet-backdrop" data-draft-sheet-backdrop hidden></div>
       <section class="draft-sheet" id="story-draft-sheet" data-story-draft-sheet role="dialog" aria-modal="true" aria-labelledby="story-draft-sheet-title" hidden>
         <div class="draft-sheet-header"><div><p class="eyebrow">Live draft</p><h2 id="story-draft-sheet-title">Founder Story Card</h2></div><button type="button" class="icon-button" data-draft-sheet-close aria-label="Close Founder Story Card">×</button></div>

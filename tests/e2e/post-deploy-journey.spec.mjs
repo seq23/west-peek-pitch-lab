@@ -80,7 +80,7 @@ test.describe('Post-deploy Pitch Lab journey gauntlet', () => {
     await expect(page.locator('[data-founder-profile-gate]')).not.toContainText('Loading guided practice flow');
     await expect(page.locator('[data-founder-profile-gate]')).toContainText(/Step 1|Start your pitch-practice session|About you/i);
     await expect(page.getByRole('textbox', { name: /^Name\b/i })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: /^Work email\b/i })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /^Email\b/i })).toBeVisible();
     await expect(page.getByLabel(/Company or project/i)).toBeVisible();
     await expect(page.locator('body')).toContainText(/Continue to your first question|Shared with West Peek only if you choose|Your conversation/i);
     await expect(page.locator('body')).toContainText(/Website|founder network|not shared at this step/i);
@@ -90,7 +90,7 @@ test.describe('Post-deploy Pitch Lab journey gauntlet', () => {
   test('deployed practice journey advances through profile, deck choice, prompts, helpers, and local persistence', async ({ page }) => {
     await page.goto(deployedUrl('/practice'));
     await page.getByRole('textbox', { name: /^Name\b/i }).fill('Avery Founder');
-    await page.getByRole('textbox', { name: /^Work email\b/i }).fill('avery@example.com');
+    await page.getByRole('textbox', { name: /^Email\b/i }).fill('avery@example.com');
     await page.getByLabel(/Company or project/i).fill('ExampleCo');
     await page.getByRole('button', { name: /Continue to your first question/i }).click();
 
@@ -132,7 +132,7 @@ test.describe('Post-deploy Pitch Lab journey gauntlet', () => {
   test('deployed share gate blocks early sharing and preserves explicit founder consent boundary', async ({ page }) => {
     await page.goto(deployedUrl('/share'));
     await expect(page.locator('body')).toContainText(/Start with your founder profile|Generate your AI Founder Story Card first|Founder Story Card/i);
-    await expect(page.locator('body')).not.toContainText(/shared with West Peek for network review|pending_network_review/i);
+    await expect(page.locator('body')).not.toContainText(/shared with West Peek for network review|pending_network_review|is with West Peek/i);
 
     await seedAiStoryCard(page);
     await page.goto(deployedUrl('/share'));
