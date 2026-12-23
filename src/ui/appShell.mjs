@@ -4,6 +4,7 @@ import { LOCKED_PITCH_LAB_COPY } from '../runtime/lockedCopy.mjs';
 import { DISCLOSURES } from '../runtime/disclosures.mjs';
 import { FOOTER_LINKS } from '../runtime/footerLinks.mjs';
 import { renderHomeLanding, renderHowItWorks } from './publicLanding.mjs';
+import { loadDemoManifest } from './demoVideo.mjs';
 import { renderScooterStage, renderSessionFrame } from './sessionShell.mjs';
 import { renderPracticeWorkspace } from './practiceWorkspace.mjs';
 import { renderStoryReviewWorkspace } from './storyReviewWorkspace.mjs';
@@ -121,9 +122,13 @@ function policyPage(route) {
   return `<section class="policy-shell"><div class="policy-card"><p class="eyebrow">${page.eyebrow}</p><h1>${page.title}</h1><p>${page.deck}</p>${CONTACT_LINES[route] ? `<p class="policy-contact" data-contact-line>${CONTACT_LINES[route]}</p>` : ''}<div class="policy-note"><strong>Plain English:</strong> the AI step sends your answers to outside AI services that may train on them, so leave out anything confidential. Review AI output carefully, and only share with West Peek when you choose to.</div>${route === '/privacy' ? aiProvidersSection() : ''}</div></section>`;
 }
 
+function demoScript(route) {
+  return (route === '/' || route === '/how-it-works') && loadDemoManifest() ? '<script type="module" src="/assets/demo-player.js"></script>' : '';
+}
+
 function renderRouteContent(route) {
-  if (route === '/') return renderHomeLanding({ scooterStage: renderScooterStage('/', { lobby: true }) });
-  if (route === '/how-it-works') return `${renderHowItWorks({ scooterStage: renderScooterStage('/', { lobby: true }) })}${disclosurePanel(route)}`;
+  if (route === '/') return renderHomeLanding({ scooterStage: renderScooterStage('/', { lobby: true }), demo: loadDemoManifest() });
+  if (route === '/how-it-works') return `${renderHowItWorks({ scooterStage: renderScooterStage('/', { lobby: true }), demo: loadDemoManifest() })}${disclosurePanel(route)}`;
   if (route === '/practice') return `${renderSessionFrame({ route, eyebrow: 'Step 1 of 3', title: 'Build the story with Scooter.', description: 'Start with basic founder context, then answer one focused question at a time.', progress: 'Practice · 8 prompts', content: renderPracticeWorkspace() })}${disclosurePanel(route)}`;
   if (route === '/story-card') return `${renderSessionFrame({ route, eyebrow: 'Step 2 of 3', title: 'Review your Founder Story Card.', description: 'See the story you built, sharpen it with AI coaching, and rehearse it out loud.', progress: 'Review · Founder Story Card', content: renderStoryReviewWorkspace() })}${disclosurePanel(route)}`;
   if (route === '/share') return `${renderSessionFrame({ route, eyebrow: 'Step 3 of 3', title: 'Choose what happens next.', description: 'Review the completed card and share it with West Peek only if you are ready.', progress: 'Share · Consent required', content: renderShareWorkspace() })}${disclosurePanel(route)}`;
@@ -132,8 +137,43 @@ function renderRouteContent(route) {
   return `${policyPage(route)}${disclosurePanel(route)}`;
 }
 
+const FOOTER_PITCH_LAB = [
+  { route: '/practice', label: 'Start practicing' },
+  { route: '/how-it-works', label: 'How it works' },
+  { route: '/contact', label: 'Contact' }
+];
+const FOOTER_COMMUNITY = [
+  { href: 'https://joinwestpeek.com/', label: 'Community' },
+  { href: 'https://joinwestpeek.com/join', label: 'Join' },
+  { href: 'https://joinwestpeek.com/workshops', label: 'Workshops' },
+  { href: 'https://joinwestpeek.com/pitch', label: 'The pitch competition' }
+];
+const FOOTER_SOCIAL = [
+  { href: 'https://www.instagram.com/westpeek', label: 'Instagram' },
+  { href: 'https://www.youtube.com/@scootertaylor', label: 'YouTube' },
+  { href: 'https://x.com/WestPeek', label: 'X' }
+];
+const FOOTER_DATA_ROUTES = ['/privacy', '/terms', '/ai-disclosure', '/founder-network-notice', '/data-consent', '/delete-my-info'];
+
+function externalLink(link) {
+  return `<a href="${link.href}" rel="noopener" target="_blank">${link.label}</a>`;
+}
+
 function footer(route) {
-  return `<footer class="site-footer"><div class="footer-shell"><div class="footer-brand"><img src="/assets/brand/west-peek-mark.png" alt="" aria-hidden="true" /><div><strong>West Peek Pitch Lab</strong><p>${DISCLOSURES.footer}</p></div></div><nav aria-label="Footer navigation">${FOOTER_LINKS.map((link) => navLink(link.route, link.label, route)).join('')}</nav></div><span class="contract-anchor" aria-hidden="true">${LOCKED_PITCH_LAB_COPY.aiDisclosure} ${LOCKED_PITCH_LAB_COPY.founderLine} ${LOCKED_PITCH_LAB_COPY.brandLine} AI Scooter does not represent an investment decision, review, funding, introductions, or a meeting. Voice, avatar, and Network OS features run only when configured. Sharing requires explicit consent, no automatic contact creation, and no unearned success state. What happens next is a pending intake queue only after Network OS confirms. Do not include confidential information.</span></footer>`;
+  const policyLabel = (r) => FOOTER_LINKS.find((link) => link.route === r).label;
+  const pitchLab = FOOTER_PITCH_LAB.map((link) => navLink(link.route, link.label, route)).join('');
+  const community = FOOTER_COMMUNITY.map(externalLink).join('');
+  const social = FOOTER_SOCIAL.map(externalLink).join('');
+  const data = FOOTER_DATA_ROUTES.map((r) => navLink(r, policyLabel(r), route)).join('');
+  return `<footer class="site-footer"><div class="footer-shell">
+    <div class="footer-brand"><img src="/assets/brand/west-peek-mark.png" alt="" width="32" height="32" aria-hidden="true" /><div><strong>West Peek Pitch Lab</strong><p>Good people should meet good people.</p></div></div>
+    <nav class="footer-group footer-pitch" aria-labelledby="footer-h-pitch"><h2 id="footer-h-pitch">Pitch Lab</h2>${pitchLab}</nav>
+    <nav class="footer-group footer-wp" aria-labelledby="footer-h-wp"><h2 id="footer-h-wp">West Peek</h2>${community}</nav>
+    <nav class="footer-social" aria-label="West Peek on social">${social}</nav>
+    <nav class="footer-group footer-data" aria-labelledby="footer-h-data"><h2 id="footer-h-data">Your data</h2><div class="footer-data-links">${data}</div></nav>
+    <p class="footer-disclosure">${DISCLOSURES.footer}</p>
+    <div class="footer-bottom"><span>© 2026 West Peek</span><span>Part of the West Peek community</span></div>
+  </div></footer>`;
 }
 
 // The home page is the product name once; every other page is "<page> — <product>".
@@ -195,6 +235,7 @@ export function renderPage(route) {
   <script type="module" src="/assets/ai-story-card.js"></script>
   <script type="module" src="/assets/share-flow.js"></script>
   <script type="module" src="/assets/delete-my-info.js"></script>
+  ${demoScript(normalized)}
 </body>
 </html>`;
 }
