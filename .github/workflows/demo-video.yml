@@ -1,0 +1,35 @@
+name: Record demo video
+
+# Manual only. Records the silent Pitch Lab demo from the built site and uploads it as an artifact
+# for a person to review and commit under public/assets/demo/. It never commits, never deploys and
+# never calls a real API (scripts/record-demo.mjs stubs /api/** and stops on any off-localhost request).
+# Needs tests/fixtures/demo-story-card.json (a real generated card); without it the run stops with
+# NAMED STOP [DEMO_CARD_MISSING].
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    name: record demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: node scripts/record-demo.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-video
+          path: public/assets/demo/
+          if-no-files-found: error

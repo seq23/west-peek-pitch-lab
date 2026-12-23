@@ -72,8 +72,8 @@ img { max-width: 100%; }
 .brand { display: inline-flex; align-items: center; gap: 0.75rem; text-decoration: none; font-weight: 900; letter-spacing: -0.03em; min-width: 0; }
 .brand img { width: 46px; height: 46px; object-fit: contain; border: 1px solid var(--wp-line); border-radius: 12px; background: var(--wp-white); }
 .brand span { border-left: 1px solid var(--wp-line); padding-left: 0.75rem; font-size: 0.76rem; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
-.primary-nav, .session-nav, .site-footer nav { display: flex; align-items: center; gap: 0.25rem; }
-.primary-nav a, .session-nav a, .site-footer nav a { border-radius: 999px; padding: 0.65rem 0.86rem; color: #5f5750; text-decoration: none; font-size: 0.88rem; font-weight: 800; }
+.primary-nav, .session-nav { display: flex; align-items: center; gap: 0.25rem; }
+.primary-nav a, .session-nav a { border-radius: 999px; padding: 0.65rem 0.86rem; color: #5f5750; text-decoration: none; font-size: 0.88rem; font-weight: 800; }
 .primary-nav a:hover, .primary-nav a:focus-visible, .session-nav a:hover, .session-nav a:focus-visible { color: var(--wp-black); background: rgba(240,90,26,0.09); outline: none; }
 .primary-nav .nav-cta { color: var(--wp-white); background: var(--wp-black); padding-inline: 1rem; }
 .primary-nav .nav-cta:hover, .primary-nav .nav-cta:focus-visible { color: var(--wp-white); background: #25211e; }
@@ -110,6 +110,9 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 .button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 .button.primary, .primary { background: var(--wp-black); color: var(--wp-white); box-shadow: 0 14px 34px rgba(0,0,0,0.18); }
 .button.primary:hover { background: #292522; }
+/* A primary button inside a black panel is white with black text: the default black fill vanished on the black panel (walk, 23 Dec 2026). */
+.final-cta .button.primary, .camera-room-shell .button.primary, .site-footer .button.primary, .diagram-stage .button.primary { background: var(--wp-white); color: var(--wp-black); border-color: var(--wp-white); box-shadow: none; }
+.final-cta .button.primary:hover, .camera-room-shell .button.primary:hover, .site-footer .button.primary:hover, .diagram-stage .button.primary:hover { background: #ffd9c2; }
 .button.secondary, .secondary { background: var(--wp-white); color: var(--wp-black); border-color: var(--wp-line-strong); box-shadow: none; }
 .button-large { min-height: 54px; padding-inline: 1.35rem; }
 .button.mini { min-height: 36px; padding: 0.5rem 0.75rem; font-size: 0.82rem; }
@@ -330,15 +333,22 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 .trust-grid article { padding: 1rem; border-top: 2px solid var(--wp-orange); background: #faf7f3; }
 .subtle-note { font-size: 0.9rem; }
 .contract-anchor { display: none !important; }
-.site-footer { margin-top: 1.5rem; background: #090807; color: var(--wp-white); }
-.footer-shell { width: min(var(--max), calc(100% - 2rem)); margin: 0 auto; padding: 1.5rem 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 1.5rem; }
-.footer-brand { display: flex; gap: 0.8rem; max-width: 720px; }
-.footer-brand img { width: 38px; height: 38px; border-radius: 10px; background: var(--wp-white); }
+.site-footer { margin-top: 2.5rem; background: #050505; color: var(--wp-white); border-top: 1px solid rgba(255,255,255,0.12); }
+.footer-shell { width: min(var(--max), calc(100% - 2rem)); margin: 0 auto; padding: 1.75rem 0 1.25rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.25rem; row-gap: 1.25rem; align-items: start; }
+.footer-brand { grid-column: 1 / -1; display: flex; gap: 0.8rem; align-items: center; }
+.footer-brand img { width: 32px; height: 32px; border-radius: 8px; background: var(--wp-white); }
 .footer-brand strong, .footer-brand p { display: block; color: var(--wp-white); }
-.footer-brand p { margin: 0.2rem 0 0; color: rgba(255,255,255,0.66); font-size: 0.88rem; }
-.site-footer nav { flex-wrap: wrap; justify-content: flex-end; }
-.site-footer nav a { color: rgba(255,255,255,0.68); display: inline-flex; align-items: center; min-height: 44px; }
-.site-footer nav a:hover { color: var(--wp-white); background: rgba(255,255,255,0.08); }
+.footer-brand strong { font-weight: 700; }
+.footer-brand p { margin: 0.1rem 0 0; font-size: 0.88rem; opacity: 0.72; }
+.footer-group { display: flex; flex-direction: column; align-items: flex-start; }
+.footer-group h2 { margin: 0 0 0.25rem; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--wp-orange); opacity: 0.9; font-weight: 700; }
+.footer-data { grid-column: 1 / -1; }
+.footer-data-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.25rem; width: 100%; }
+.site-footer a { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.9rem; font-weight: 600; color: var(--wp-white); opacity: 0.78; text-decoration: none; }
+.site-footer a:hover, .site-footer a:focus-visible { opacity: 1; text-decoration: underline; }
+.footer-social { grid-column: 1 / -1; display: flex; flex-wrap: wrap; column-gap: 1.5rem; margin-top: -0.5rem; }
+.footer-disclosure { grid-column: 1 / -1; margin: 0; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.12); font-size: 0.82rem; line-height: 1.55; color: var(--wp-white); opacity: 0.72; }
+.footer-bottom { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; font-size: 0.82rem; opacity: 0.72; }
 
 /* Compatibility anchors retained for validators; they do not define the product layout. */
 .editorial-anchor { border-radius: 0; }
@@ -423,8 +433,6 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
   .camera-prompt { position: static; border-radius: 0; }
   .take-row { grid-template-columns: 1fr; }
   .take-actions { justify-content: flex-start; }
-  .footer-shell { flex-direction: column; }
-  .site-footer nav { justify-content: flex-start; }
 }
 
 @media (max-width: 430px) {
@@ -468,6 +476,32 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 
 .story-card-stage { min-width: 0; }
 
+@media (min-width: 768px) {
+  .footer-shell { grid-template-columns: minmax(0,1.1fr) minmax(0,0.9fr) minmax(0,1.2fr) minmax(0,1.3fr); grid-template-areas: "brand pitch wp data" "brand pitch social data" "disc disc disc disc" "bottom bottom bottom bottom"; }
+  .footer-brand { grid-area: brand; align-items: flex-start; flex-direction: column; }
+  .footer-pitch { grid-area: pitch; }
+  .footer-wp { grid-area: wp; }
+  .footer-data { grid-area: data; }
+  .footer-social { grid-area: social; margin-top: 0; flex-wrap: nowrap; column-gap: 1rem; }
+  .footer-data-links a { white-space: nowrap; }
+  .footer-data-links { grid-template-columns: 1fr; }
+  .footer-disclosure { grid-area: disc; max-width: 70ch; }
+  .footer-bottom { grid-area: bottom; }
+}
+
+/* Silent demo (only rendered when public/assets/demo/demo-manifest.json exists) */
+.demo-section { display: grid; gap: 1.25rem; justify-items: center; text-align: center; }
+.demo-copy { max-width: 36rem; display: grid; gap: 0.75rem; justify-items: center; }
+.demo-frame { position: relative; width: min(78vw, 300px); background: #111; border: 10px solid #111; border-radius: 28px; box-shadow: 0 0 0 1px rgba(255,255,255,0.12); }
+.demo-video { display: block; width: 100%; aspect-ratio: 390 / 844; border-radius: 18px; background: #050505; object-fit: cover; }
+.demo-toggle { position: absolute; right: 8px; bottom: 8px; min-height: 44px; min-width: 44px; padding: 0 0.9rem; border-radius: 999px; border: 1px solid rgba(255,255,255,0.4); background: rgba(5,5,5,0.78); color: #fff; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.demo-toggle[hidden] { display: none; }
+.demo-steps { margin: 0; padding-left: 1.25rem; text-align: left; display: grid; gap: 0.4rem; }
+.demo-note { margin: 0; font-size: 0.85rem; opacity: 0.8; }
+@media (min-width: 768px) {
+  .demo-frame { width: min(60vw, 460px); border-radius: 32px; }
+  .demo-video { aspect-ratio: 820 / 1180; }
+}
 /* The story card is filled in from this browser after load. The panels under it wait (hidden, same place) until it has its final height, so nothing visible moves; a 3 s fallback shows them if the script never runs. */
 .story-review-layout:not(.is-ready) > :not(.story-card-stage) { visibility: hidden; animation: story-panels-fallback 0s linear 3s forwards; }
 @keyframes story-panels-fallback { to { visibility: visible; } }

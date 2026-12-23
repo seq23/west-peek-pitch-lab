@@ -1,6 +1,9 @@
 import { LOCKED_PITCH_LAB_COPY } from '../runtime/lockedCopy.mjs';
 
-export function renderHomeLanding({ scooterStage }) {
+import { demoHeroLink, renderDemoSection, renderHowItWorksDemo } from './demoVideo.mjs';
+
+export function renderHomeLanding({ scooterStage, demo = null }) {
+  const secondaryLink = `<a class="text-link" href="/how-it-works">${LOCKED_PITCH_LAB_COPY.secondaryCta} <span aria-hidden="true">→</span></a>`;
   return `
     <section class="landing-hero" aria-labelledby="home-title">
       <div class="landing-hero-copy">
@@ -9,13 +12,14 @@ export function renderHomeLanding({ scooterStage }) {
         <p class="landing-lede">${LOCKED_PITCH_LAB_COPY.homepageSupport}</p>
         <div class="landing-actions">
           <a class="button primary button-large" href="/practice" data-primary-start>${LOCKED_PITCH_LAB_COPY.primaryCta}</a>
-          <a class="text-link" href="/how-it-works">${LOCKED_PITCH_LAB_COPY.secondaryCta} <span aria-hidden="true">→</span></a>
+          ${demoHeroLink(demo, secondaryLink)}
         </div>
         <p class="landing-microcopy">${LOCKED_PITCH_LAB_COPY.homepageMicrocopy}</p>
         <div class="brand-band" aria-label="West Peek principles"><strong>${LOCKED_PITCH_LAB_COPY.founderLine}</strong><span>${LOCKED_PITCH_LAB_COPY.brandLine}</span></div>
       </div>
       ${scooterStage}
     </section>
+    ${renderDemoSection(demo)}
     <section class="landing-section landing-outcomes" aria-labelledby="outcomes-title">
       <div class="section-intro"><p class="eyebrow">What you leave with</p><h2 id="outcomes-title">A story you can actually use.</h2></div>
       <div class="outcome-cards">
@@ -45,7 +49,16 @@ export function renderHomeLanding({ scooterStage }) {
     </section>`;
 }
 
-export function renderHowItWorks({ scooterStage }) {
+export function renderHowItWorks({ scooterStage, demo = null }) {
+  const insideTheRoom = `
+    <section class="landing-section what-you-see" aria-labelledby="what-you-see-title">
+      <div class="section-intro"><p class="eyebrow">Inside the room</p><h2 id="what-you-see-title">Scooter stays present while the work stays simple.</h2></div>
+      <div class="experience-diagram">
+        <div class="diagram-stage"><strong>AI Scooter</strong><span>Visible throughout the session</span></div>
+        <div class="diagram-work"><strong>Current coaching question</strong><span>The only task that needs your attention</span></div>
+        <div class="diagram-draft"><strong>Live Founder Story Card</strong><span>Updates after meaningful answers</span></div>
+      </div>
+    </section>`;
   return `
     <section class="how-hero" aria-labelledby="how-title">
       <div>
@@ -65,14 +78,7 @@ export function renderHowItWorks({ scooterStage }) {
         <article><span>04</span><h3>Choose whether to share</h3><p>Keep the card to yourself, or explicitly share the finished card with West Peek for relationship review.</p></article>
       </div>
     </section>
-    <section class="landing-section what-you-see" aria-labelledby="what-you-see-title">
-      <div class="section-intro"><p class="eyebrow">Inside the room</p><h2 id="what-you-see-title">Scooter stays present while the work stays simple.</h2></div>
-      <div class="experience-diagram">
-        <div class="diagram-stage"><strong>AI Scooter</strong><span>Visible throughout the session</span></div>
-        <div class="diagram-work"><strong>Current coaching question</strong><span>The only task that needs your attention</span></div>
-        <div class="diagram-draft"><strong>Live Founder Story Card</strong><span>Updates after meaningful answers</span></div>
-      </div>
-    </section>
+    ${renderHowItWorksDemo(demo, insideTheRoom)}
     <section class="trust-strip" aria-label="Pitch Lab privacy model">
       <div><strong>No account wall</strong><span>Just your name, email and company. They join the West Peek founder network, and you can leave any time.</span></div>
       <div><strong>Practice stays on your device</strong><span>Camera practice stays in your browser by default.</span></div>

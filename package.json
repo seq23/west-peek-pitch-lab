@@ -103,7 +103,7 @@
     "validate:browser-runtime-bundle": "node scripts/validate-browser-runtime-bundle.mjs",
     "diagnostics:prune": "node scripts/prune-browser-diagnostics.mjs",
     "validate:ci-workflow-contract": "node scripts/validate-ci-workflow-contract.mjs",
-    "validate:site-form-intake": "node tests/domain/site-form-intake-contracts.mjs",
+    "validate:site-form-intake": "node tests/domain/site-form-intake-contracts.mjs && node tests/domain/footer-demo-contracts.mjs",
     "model-plan:check": "node node_modules/search-loop/bin/model-call-check.mjs --allow model-plan.allow.json"
   },
   "devDependencies": {
