@@ -19,7 +19,7 @@ const PROFILE = { name: 'TEST Founder', email: 'test-founder@example.com', compa
 const ANSWERS = Object.fromEntries(PITCH_QUESTIONS.map((q) => [q.id, 'We help small clinics get paid faster by checking every claim before it is sent, and our first three pilots cut denials by a third. '.repeat(3)]));
 const CRITIQUE = Object.fromEntries(SAVED_CARD_CRITIQUE_FIELDS.map((f) => [f, `Critique ${f}.`]));
 const AI_CARD = (pitch) => ({ status: 'ai_story_card_ready', aiEnhanced: true, storyStrengthSignals: [], critique: CRITIQUE, storyCard: { oneLinePitch: pitch, companySummary: 'Summary.', customer: 'Clinics.', problem: 'Denials.', solution: 'Checks.', proofTraction: 'Three pilots.', founderEdge: 'Ex-biller.', whyNow: 'Rules changed.', biggestStoryGap: 'Proof.', suggestedNextSteps: 'Ask.', suggestedPeopleOrRelationships: 'A clinic owner.' }, finalScooterSummary: { script: 'You have a clear story.', scriptId: '' } });
-const TURNSTILE_STUB = `window.turnstile = { render(host, opts) { setTimeout(() => opts.callback('test-turnstile-token'), 0); return 'w1'; }, reset() {}, remove() {}, getResponse() { return 'test-turnstile-token'; } };`;
+const TURNSTILE_STUB = `window.turnstile = { render(host, opts) { if (opts && opts.callback) setTimeout(() => opts.callback('test-turnstile-token'), 0); return 'w1'; }, reset() {}, remove() {}, getResponse() { return 'test-turnstile-token'; } };`;
 
 const VIEWPORTS = [{ width: 320, height: 640 }, { width: 390, height: 844 }];
 const SCHEMES = ['light', 'dark'];
