@@ -174,3 +174,19 @@ Order of the reply a founder sees: (1) a clip Scooter recorded, from the `PL_CLI
 | InsightFace face-detection models (`buffalo_l`, used by LivePortrait to find the face) | Non-commercial research use only, per the InsightFace project | Pitch Lab is West Peek's own, free, internal practice tool. Her ruling: internal use, so a non-commercial licence is acceptable. **If Pitch Lab is ever sold or put behind a paid plan, remake the loops with a commercial-clean detector (or drop the generated loops and use only his recorded clips) first.** The loops are made once and the models are never shipped to visitors. |
 | Fish Audio `s3-pro-free` (free model) | Free tier with fair-use / prototyping terms; commercial rights not confirmed | Used only for the one proof render on preview. The live default stays `s2-pro` (paid, needs credit on the Fish account). Her call before switching production to the free model. |
 | His voice and still | His own, already consented (her ruling 23 Dec 2026: "he already consented this is for us its internal") | No consent step is built. |
+
+### Talking face: the options compared (23 Dec 2026, her ask: "the most economical way to get a talking avatar of Scooter in his voice ... we already cloned his voice")
+
+Voice is settled: the existing Fish clone of Scooter. No second clone, no other voice engine. Only the face is in question. Sizes and licences below were read from the Hugging Face model cards and GitHub on 23 Dec; nothing was downloaded.
+
+| Option | Lip-synced to his audio? | $ per finished minute | Free to run where | Verdict |
+|---|---|---|---|---|
+| A. MuseTalk V1.5 (TMElyralab, MIT) over his LISTEN loop, once per fixed line | Yes | $0 after the one render (CI minutes on a public repo) | GitHub Actions CPU, speed not measured; weights `musetalkV15/unet.pth` 3,400,074,924 bytes plus VAE, whisper-tiny, dwpose and face-parse files | Best for the fixed lines. Needs a yes before the first download. |
+| B. Fish audio over the generated TALK loop, canvas mouth warp from the live audio level (built, in this PR) | No: the mouth follows loudness, not words | Fish about $0.0045 a reply (`s2-pro`, needs account credit), $0 for a repeat line (R2 cache) | Runs in the visitor's browser | Best for live per-founder replies. |
+| C. D-ID or HeyGen | Yes | Not quoted: their pricing pages are script-rendered and were not read this session | Paid | Price benchmark only; stays off (`AVATAR_PAID_VIDEO_ENABLED=false`). |
+| LatentSync 1.6 (Apache-2.0 code, OpenRAIL++ weights) | Yes | $0 | Needs a GPU; `latentsync_unet.pt` 5,072,222,488 bytes, repo about 9.6 GB | Out: no free GPU in this stack. |
+| SadTalker (weights card says MIT, code licence not stated on GitHub) | Yes, older look | $0 | CPU possible but slow; about 4 GB | Out: older quality, unclear code licence. |
+| Wav2Lip | Yes, mouth only | $0 | CPU | Out: GitHub shows no licence on the repo. |
+| LivePortrait (in use for the loops) | No: it moves a face from a driving video, not from audio | $0 | GitHub Actions CPU | Already used for the LISTEN and TALK loops. |
+
+**Recommendation (one shape, about $0 a month plus Fish):** render each fixed line once (greeting, goodbye, verdict reaction, step prompts) as Fish audio, lip-sync it with MuseTalk over his LISTEN loop on GitHub Actions, keep the short mp4 in R2 (`$0` to serve from then on). Live per-founder replies stay Fish audio over the TALK loop with the canvas mouth. Monthly Fish cost is replies spoken times $0.0045: 300 replies a month about $1.35, 3,000 about $13.50, minus every cached repeat. The fixed lines are a one-time cost of about $0.07 (15 lines). Not yet true: no MuseTalk clip exists, so today the fixed lines are audio over the generic TALK loop (sample: audio over `talk.mp4`, mouth not synced to words).
