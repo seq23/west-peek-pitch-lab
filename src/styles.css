@@ -25,7 +25,7 @@
 * { box-sizing: border-box; }
 html { min-height: 100%; background: var(--wp-paper); color: var(--wp-ink); scroll-behavior: smooth; scroll-padding-top: calc(var(--header-height) + 1rem); }
 /* A keyboard user tabbing to a control must land below the sticky Scooter dock (header + dock), never under it. */
-html:has(.scooter-stage-session) { scroll-padding-top: calc(var(--header-height) + 7.5rem); }
+html:has(.scooter-stage-session.is-live) { scroll-padding-top: calc(var(--header-height) + 7.5rem); }
 body {
   margin: 0;
   min-height: 100%;

@@ -30,6 +30,8 @@ async function stubNetwork(page, outside) {
   await page.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    // blob: and data: URLs are the page's own in-memory bytes (WebKit routes them, Chromium does not); never a third party.
+    if (url.protocol === 'blob:' || url.protocol === 'data:') return route.continue();
     if (/challenges\.cloudflare\.com$/.test(url.hostname)) return route.fulfill({ status: 200, contentType: 'text/javascript', body: TURNSTILE_STUB });
     if (!/^(127\.0\.0\.1|localhost)$/.test(url.hostname) && url.hostname !== new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:4173').hostname) { outside.push(request.url()); return route.abort(); }
     if (url.pathname === '/api/session') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'session_ready', sessionToken: 'test-session-token', turnstileSiteKey: '1x00000000000000000000AA', expiresAt: new Date(Date.now() + 3_600_000).toISOString() }) });
