@@ -19,6 +19,12 @@ export async function storeProfileLead({ body, env, claim, context = 'Captured a
     await settleSubmission(claim, { stored: false });
     return { status: 200, answer: { ...NOT_ADDED_ANSWER } };
   }
+  // A ticked box with no usable email (the sanitiser blanks a malformed one) is the caller's own mistake:
+  // 400 "fix your email", not a retryable 503, and nothing is recorded or sent.
+  if (!body?.founder?.email) {
+    await settleSubmission(claim, { stored: false });
+    return { status: 400, answer: { ok: false, error_code: 'VALIDATION_FAILED', errors: { founder: { email: 'A valid email is needed to add you to the network.' } }, received: false, network_added: false, sheet: 'invalid' } };
+  }
   // The yes is written down (and read back) BEFORE anything is sent. If it cannot be stored, nobody
   // is added: refused with a retryable 503, never "added anyway".
   const recorded = await recordNetworkConsent(env, body.founder?.email);
