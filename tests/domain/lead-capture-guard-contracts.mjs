@@ -264,6 +264,8 @@ for (const [mod, path, build] of ENDPOINTS) {
 // 7. Allow-list and caps: nothing the caller adds reaches Network OS or the sheet.
 {
   const who = visitor(); const token = await newToken(who);
+  const optedIn = await post(profile, '/api/pitch/profile-capture', profileBody(), who, { token });
+  assert.equal(optedIn.status, 200, optedIn.text);
   upstream.sheet.length = 0; upstream.queue.length = 0;
   const hostile = shareBody({
     admin: true, role: 'owner', __proto__x: 1,
@@ -326,7 +328,8 @@ for (const [mod, path, build] of ENDPOINTS) {
   upstream.sheet.length = 0;
   const bad = await post(mod, path, build({ founder: { ...founder, email: '=cmd|calc@example.com' } }), who, { token: await newToken(who) });
   assert.notEqual(upstream.sheet.length, 1, `${path} an email starting with = never becomes a sheet row`);
-  assert.ok(bad.status === 400 || bad.body?.sheet === 'invalid', `${path} formula email is refused`);
+  // deliberate update (23 Dec 2026 legal PR): a malformed email has no stored opt-in, so the share route now answers 'not_consented' (still no row)
+  assert.ok(bad.status === 400 || bad.body?.sheet === 'invalid' || bad.body?.sheet === 'not_consented', `${path} formula email is refused`);
 }
 
 // 9. No upstream (Google / Network OS) error text reaches the browser.

@@ -138,7 +138,9 @@ test.describe('with JavaScript off', () => {
     await servePlainForm(page, harness);
     await page.goto('/practice/');
     await fillAndSend(page);
-    await expect(page.getByRole('heading', { name: 'We got it.' })).toBeVisible();
+    await page.waitForLoadState('load');
+    const shown = (await page.locator('h1, h2').allInnerTexts()).join(' | ');
+    await expect(page.getByRole('heading', { name: 'We got it.' }), `the page showed: ${shown}`).toBeVisible();
     expect(harness.queue).toHaveLength(1);
     expect(harness.queue[0].founder).toMatchObject({ name: FOUNDER.name, email: FOUNDER.email, company_name: FOUNDER.company });
     expect(harness.sheet).toHaveLength(1);

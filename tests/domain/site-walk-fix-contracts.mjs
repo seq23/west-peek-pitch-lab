@@ -60,7 +60,7 @@ const answers = Object.fromEntries(PITCH_QUESTIONS.map((q) => [q.id, `${q.label}
 const card = createLocalDraftStoryCard(answers);
 const founderText = [...Object.values(pages).map(visible), JSON.stringify(card), describeCaptureStatus({ ok: true }), describeCaptureStatus({ ok: true, reviewPending: true }), describeCaptureStatus({})].join('\n');
 for (const re of FORBIDDEN) assert.ok(!re.test(founderText), `no ${re} in founder-facing text`);
-assert.match(describeCaptureStatus({ ok: true }), /Profile saved with West Peek/);
+assert.match(describeCaptureStatus({ ok: true }), /You are on the West Peek founder network/); // deliberate update (23 Dec 2026 legal PR): the founder is told they joined only because they ticked the box
 
 // 7. The one-line pitch never joins two sentences with "..", ". for" or a doubled stop.
 const joined = createLocalDraftStoryCard({ ...answers, what_building: 'A guided pitch-practice room for founders.', who_for: 'Pre-seed founders who need a clearer pitch.' });
