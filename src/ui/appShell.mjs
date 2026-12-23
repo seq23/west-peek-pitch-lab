@@ -172,6 +172,7 @@ function footer(route) {
     <nav class="footer-social" aria-label="West Peek on social">${social}</nav>
     <nav class="footer-group footer-data" aria-labelledby="footer-h-data"><h2 id="footer-h-data">Your data</h2><div class="footer-data-links">${data}</div></nav>
     <p class="footer-disclosure">${DISCLOSURES.footer}</p>
+    <span class="contract-anchor" aria-hidden="true">${LOCKED_PITCH_LAB_COPY.aiDisclosure} ${LOCKED_PITCH_LAB_COPY.founderLine} ${LOCKED_PITCH_LAB_COPY.brandLine} AI Scooter does not represent an investment decision, review, funding, introductions, or a meeting. Voice, avatar, and Network OS features run only when configured. Sharing requires explicit consent, no automatic contact creation, and no unearned success state. What happens next is a pending intake queue only after Network OS confirms. Do not include confidential information.</span>
     <div class="footer-bottom"><span>© 2026 West Peek</span><span>Part of the West Peek community</span></div>
   </div></footer>`;
 }
