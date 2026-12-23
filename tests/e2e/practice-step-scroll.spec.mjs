@@ -109,9 +109,14 @@ test.describe('the step check catches a covered heading and textarea', () => {
     expect(r.fails.join('\n')).toMatch(/the dock covers the top of the textarea/);
   });
   test('a dock label that runs past its panel fails the label check', async ({ page }) => {
-    await page.setContent('<section class="scooter-stage-session"><div class="scooter-stage-visual" style="width:96px;overflow:hidden;position:relative"><div class="scooter-stage-presence" style="display:flex;width:90px"><span>AI Scooter and more</span><span class="presence-state">x</span></div></div></section>');
+    await page.setContent('<section class="scooter-stage-session"><div class="scooter-stage-visual" style="width:96px;overflow:hidden;position:relative"><div class="scooter-stage-presence" style="display:flex;width:90px"><span style="white-space:nowrap">AI Scooter and more</span><span class="presence-state">x</span></div></div></section>');
     const r = await dockLabelCheck(page, { name: 'clipped' });
     expect(r.fails.join('\n')).toMatch(/LABEL_CLIPPED clipped: "AI Scooter and more" runs past its panel/);
+  });
+  test('a dock label that wraps onto a second line fails the label check', async ({ page }) => {
+    await page.setContent('<section class="scooter-stage-session"><div class="scooter-stage-visual" style="width:200px;overflow:hidden;position:relative"><div class="scooter-stage-presence" style="display:flex;width:60px"><span style="min-width:0">AI Scooter</span></div></div></section>');
+    const r = await dockLabelCheck(page, { name: 'wrapped' });
+    expect(r.fails.join('\n')).toMatch(/LABEL_CLIPPED wrapped: "AI Scooter" wraps onto a second line/);
   });
   test('a whole dock label passes the label check', async ({ page }) => {
     await page.setContent('<section class="scooter-stage-session"><div class="scooter-stage-visual" style="width:116px;overflow:hidden;position:relative"><div class="scooter-stage-presence" style="display:flex;width:104px"><span>AI Scooter</span></div></div></section>');
