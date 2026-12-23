@@ -198,3 +198,7 @@ NETWORK_OS_SHARED_SECRET=<shared-secret>
 NETWORK_OS_TIMEOUT_MS=15000
 
 Profile capture sends only founder name, email, company, and optional website. Pitch answers remain private until the Founder Story Packet is explicitly shared.
+
+## Lead-capture guard (`/api/pitch/profile-capture`, `/api/pitch/share`)
+
+Both endpoints write founder rows into Network OS and the Network OS sheet, so they refuse anyone who is not a real browser that just loaded the page: a signed session (`PITCH_LAB_RENDER_SIGNING_SECRET`) plus a passed Turnstile challenge (`TURNSTILE_SECRET_KEY`, `TURNSTILE_SITE_KEY`). A missing secret refuses the request; it never lets it through. Limits (KV `PITCH_LAB_LIMITS`): 6 per hour per IP, 3 to 4 per hour per session, and a daily ceiling per endpoint (optional plain var `LEAD_DAILY_MAX_WRITES`, default 1000). The counters are read-then-write, so a burst can slip a few extra requests past a limit. Code: `src/server/security/leadCaptureGuard.mjs`.

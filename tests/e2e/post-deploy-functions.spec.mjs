@@ -53,9 +53,10 @@ test.describe('Post-deploy functions honesty gauntlet', () => {
   });
 
   test('malformed transaction endpoints reject or fail honestly', async ({ request }) => {
-    for (const path of ['/api/pitch/share']) {
+    // Lead capture writes into the partners' sheet: refused without a signed session (leadCaptureGuard.mjs).
+    for (const path of ['/api/pitch/share', '/api/pitch/profile-capture']) {
       const { response, text } = await requestJson(request, path, { method: 'POST', data: { bad: true } });
-      expect([400, 405, 422, 503]).toContain(response.status());
+      expect(response.status()).toBe(401);
       expectSafeBody(text);
     }
     // Paid endpoints refuse any caller without a server-signed session token (paidEndpointGuard.mjs).
@@ -78,45 +79,23 @@ test.describe('Post-deploy functions honesty gauntlet', () => {
     expectSafeBody(noChallenge.text);
   });
 
-  test('share endpoint requires consented Founder Story Packet payload and never creates impossible success', async ({ request }) => {
-    const invalid = await requestJson(request, '/api/pitch/share', { method: 'POST', data: { founder: { email: 'avery@example.com' } } });
-    expect([400, 503]).toContain(invalid.response.status());
-    expectSafeBody(invalid.text);
-
-    const validish = await requestJson(request, '/api/pitch/share', {
-      method: 'POST',
-      data: {
-        founder: { name: 'Avery Founder', email: 'avery@example.com', companyName: 'ExampleCo', website: 'https://example.com' },
-        storyCard: completeStoryCard,
-        consent: {
-          shareWithWestPeek: true,
-          includeDeckFile: false,
-          includePracticeVideo: false,
-          consentVersion: 'pitch-lab-share-v1',
-          consentedAt: new Date().toISOString(),
-          disclaimersAcknowledged: [
-            'not_investment_advice',
-            'no_funding_guarantee',
-            'no_meeting_guarantee',
-            'no_intro_guarantee',
-            'ai_generated_review_required'
-          ]
-        },
-        deckContext: { deck_provided: false },
-        profileCapture: {},
-        aiPersona: 'AI Scooter'
-      }
-    });
-    expect([200, 400, 503]).toContain(validish.response.status());
-    expectSafeBody(validish.text);
-    if (validish.response.status() === 200) {
-      expect(validish.body.ok).toBe(true);
-      expect(validish.body.contact_created).not.toBe(true);
-      expect(String(validish.body.review_status || '')).toMatch(/pending|review|stored/i);
-    } else {
-      expect(validish.body.ok).not.toBe(true);
-      expect(JSON.stringify(validish.body)).toMatch(/NETWORK_OS|VALIDATION|disabled|missing|unavailable|not configured/i);
-    }
+  test('share endpoint is closed to a caller with no session or no passed challenge, and writes nothing', async ({ request }) => {
+    const payload = {
+      founder: { name: 'TEST Relay Probe', email: 'relay-probe@example.com', companyName: 'TEST Relay Probe Co', website: 'https://example.com' },
+      storyCard: completeStoryCard,
+      consent: { shareWithWestPeek: true, includeDeckFile: false, includePracticeVideo: false, consentVersion: 'pitch-lab-share-v1', consentedAt: new Date().toISOString(), disclaimersAcknowledged: { ai_disclosure: true, no_investment_advice: true, no_guaranteed_follow_up: true, network_review_only: true } },
+      deckContext: {}, profileCapture: {}, aiPersona: 'AI Scooter'
+    };
+    const anon = await requestJson(request, '/api/pitch/share', { method: 'POST', data: payload });
+    expect(anon.response.status()).toBe(401);
+    expectSafeBody(anon.text);
+    const session = await requestJson(request, '/api/session');
+    expect(session.response.status()).toBe(200);
+    // A real session but no Turnstile token: refused 403 (never a write). Turnstile cannot be solved by a script.
+    const noChallenge = await requestJson(request, '/api/pitch/share', { method: 'POST', headers: { 'x-pitch-lab-session': session.body.sessionToken }, data: payload });
+    expect(noChallenge.response.status()).toBe(403);
+    expect(noChallenge.body.ok).not.toBe(true);
+    expectSafeBody(noChallenge.text);
   });
 
   test('avatar and voice render endpoints never render caller text', async ({ request }) => {

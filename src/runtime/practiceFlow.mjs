@@ -20,6 +20,7 @@ function loadJson(key, fallback = {}) {
 }
 function saveJson(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
 function saveProfileCaptureStatus(status) { saveJson(STORAGE_PROFILE_CAPTURE_STATUS_KEY, status); }
+import { prepareLeadSession, postLead } from './leadSession.mjs';
 async function syncProfileCapture(profile) {
   const consent = {
     profileCaptureNoticeShown: true,
@@ -28,7 +29,7 @@ async function syncProfileCapture(profile) {
     disclaimersAcknowledged: { ai_disclosure: true, answers_private_until_share: true, no_guaranteed_follow_up: true, network_review_only: true }
   };
   try {
-    const response = await fetch('/api/pitch/profile-capture', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ founder: profile, consent, aiPersona: 'AI Scooter' }) });
+    const response = await postLead('/api/pitch/profile-capture', { founder: profile, consent, aiPersona: 'AI Scooter' });
     const body = await response.json().catch(() => ({}));
     const status = body?.ok === true
       ? { ok: true, intakeId: body.intake_id || '', profileId: body.profile_id || '', reviewStatus: body.review_status || 'lead_captured', databaseWriteStatus: body.database_write_status || 'stored', capturedAt: new Date().toISOString() }
@@ -142,6 +143,7 @@ function renderProfileGate(root, onComplete) {
 function renderProfileForm(root, onComplete) {
   const existing = loadProfile();
   root.innerHTML = `<section class="profile-gate boundary-card" aria-labelledby="profile-gate-title"><p class="eyebrow">Step 1 — About you</p><h2 id="profile-gate-title">Start your pitch-practice session.</h2><p class="profile-intro">Add the basic context Scooter needs to personalize the room. West Peek receives your pitch answers only if you choose to share the finished Founder Story Card.</p><form data-profile-form novalidate><div class="profile-fields"><label>Name<input name="name" required minlength="2" autocomplete="name" value="${escapeHtml(existing.name || '')}" /></label><label>Work email<input name="email" type="email" required autocomplete="email" value="${escapeHtml(existing.email || '')}" /></label><label>Company or project<input name="companyName" required minlength="2" autocomplete="organization" value="${escapeHtml(existing.companyName || '')}" /></label><label>Website <span class="optional-label">Optional</span><input name="website" autocomplete="url" value="${escapeHtml(existing.website || '')}" /></label></div><p class="field-error" data-profile-error hidden></p><p class="profile-privacy" data-founder-network-notice>We add your name, email and company to the West Peek founder network so we can invite you to events and make introductions. Leave any time from any email or at Delete / Update My Info.</p><div class="actions"><button class="button primary button-large" type="submit">Continue to your first question</button></div><p class="profile-privacy" data-profile-sync-status>Pitch answers are not shared at this step.</p></form></section>`;
+  prepareLeadSession(root.querySelector('[data-profile-form]'));
   root.querySelector('[data-profile-form]').addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);

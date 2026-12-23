@@ -29,6 +29,19 @@
  * created_by (`site_form:pitch lab:pitch_lab_...`).
  */
 
+/**
+ * A spreadsheet runs a cell that starts with = + - @ (or a tab / carriage return that hides one) as a
+ * formula. A leading apostrophe makes every spreadsheet keep the cell as text (OWASP CSV injection).
+ */
+export function safeCell(value) {
+  const text = String(value ?? '');
+  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+}
+function cell(value, max) {
+  const flat = String(value ?? '').replace(/\s+/g, ' ').trim();
+  return safeCell(flat.length > max ? flat.slice(0, max) : flat);
+}
+
 /** How long the sheet write may take before the founder's flow stops waiting. */
 const DEFAULT_TIMEOUT_MS = 5000;
 
@@ -52,7 +65,7 @@ export async function addFounderToNetworkSheet({ founder = {}, form, submissionI
   const config = getSiteFormIntakeConfig(env);
   const email = String(founder.email || '').trim().toLowerCase();
 
-  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return 'invalid';
+  if (!email || email.length > 254 || !/^[^@\s=+\-][^@\s]*@[^@\s]+\.[^@\s]+$/.test(email)) return 'invalid';
   if (!['pitch_lab_profile', 'pitch_lab_share'].includes(form)) return 'invalid';
 
   if (!config.intakeUrl || config.sharedSecret.length < 16) {
@@ -66,13 +79,13 @@ export async function addFounderToNetworkSheet({ founder = {}, form, submissionI
     host: 'pitch lab',
     form,
     email,
-    name: String(founder.name || '').trim(),
-    company: String(founder.company_name || founder.company || '').trim(),
+    name: cell(founder.name, 160),
+    company: cell(founder.company_name || founder.company, 180),
     lead_source: 'pitch_lab',
-    message: String(context || '').trim()
+    message: cell(context, 300)
   };
 
-  const website = String(founder.website || '').trim();
+  const website = cell(founder.website, 240);
   if (website) payload.founder_website = website;
 
   const controller = new AbortController();
