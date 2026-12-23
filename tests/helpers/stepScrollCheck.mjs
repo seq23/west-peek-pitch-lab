@@ -65,8 +65,10 @@ export async function dockLabelCheck(page, { name, selector = '.scooter-stage-se
     return {
       found: true,
       labels: labels.map((s) => {
-        const r = s.getBoundingClientRect(); const cs = getComputedStyle(s); const lh = parseFloat(cs.fontSize) * 1.6;
-        return { text: s.textContent.trim(), shown: r.width > 0 && cs.display !== 'none' && cs.visibility !== 'hidden', right: Math.round(r.right), visualRight: Math.round(vr.right), pillRight: Math.round(pr.right), wraps: r.height > lh, overflows: s.scrollWidth > s.clientWidth + 1 };
+        const r = s.getBoundingClientRect(); const cs = getComputedStyle(s);
+        const range = document.createRange(); range.selectNodeContents(s);
+        const lines = new Set([...range.getClientRects()].map((q) => Math.round(q.top))).size;
+        return { text: s.textContent.trim(), shown: r.width > 0 && cs.display !== 'none' && cs.visibility !== 'hidden', right: Math.round(r.right), visualRight: Math.round(vr.right), pillRight: Math.round(pr.right), wraps: lines > 1, overflows: s.scrollWidth > s.clientWidth + 1 };
       })
     };
   }, selector);
