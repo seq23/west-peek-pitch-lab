@@ -30,6 +30,8 @@ async function submitProfile(page) {
   await page.getByRole('textbox', { name: /^Name\b/i }).fill('TEST Founder');
   await page.getByRole('textbox', { name: /^Work email\b/i }).fill('test-founder@example.com');
   await page.getByLabel(/Company or project/i).fill('TEST Co');
+  await page.evaluate(() => { window.__trace = []; const t0 = performance.now(); const id = setInterval(() => { const h = document.querySelector('#deck-context-title'); window.__trace.push([Math.round(performance.now() - t0), Math.round(scrollY), h ? Math.round(h.getBoundingClientRect().top) : null, document.documentElement.scrollHeight]); if (performance.now() - t0 > 2500) clearInterval(id); }, 50); }); // TEMP DIAGNOSTIC
+
   await page.getByRole('button', { name: /Continue to your first question/i }).click();
   await expect(page.locator('[data-profile-sync-status]')).toContainText(/Profile saved with West Peek|We received your details/i);
 }
@@ -57,6 +59,7 @@ async function walk(page, steps) {
 test('after the profile submit and after each Continue the new heading is in view and the dock does not cover the textarea', async ({ page }) => {
   await stubNetwork(page);
   const { fails, report } = await walk(page, 3);
+  console.log('TRACE ' + JSON.stringify(await page.evaluate(() => window.__trace))); // TEMP DIAGNOSTIC
   console.log(`STEP SCROLL ${page.viewportSize().width}px\n${report.map((r) => `${r.name}: scrollY ${r.y}, dock ${r.dockHeight}px, edge ${r.edge}px, heading top ${r.headingTop}px, textarea top ${r.textareaTop}`).join('\n')}`);
   expect(report.map((r) => r.name), 'the walk reached the profile submit and a Continue').toEqual(expect.arrayContaining(['question-1', 'after-continue-1', 'after-continue-3']));
   expect(report.some((r) => r.dockHeight > 0), 'the dock was measured (it is live on this page)').toBe(true);
