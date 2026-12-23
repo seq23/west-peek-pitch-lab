@@ -21,7 +21,7 @@ export async function installShiftObserver(page) {
     window.__shifts = [];
     try {
       new PerformanceObserver((list) => {
-        for (const e of list.getEntries()) if (!e.hadRecentInput) window.__shifts.push({ value: e.value, t: Math.round(e.startTime) });
+        for (const e of list.getEntries()) if (!e.hadRecentInput) window.__shifts.push({ value: e.value, t: Math.round(e.startTime), nodes: (e.sources || []).map((x) => x.node ? `${x.node.nodeName.toLowerCase()}.${String(x.node.className || '').split(' ')[0]}` : '?').slice(0, 3) });
       }).observe({ type: 'layout-shift', buffered: true });
     } catch { window.__shifts = null; }
   });
@@ -48,6 +48,18 @@ async function snapshot(page) {
       if (!top || el.contains(top) || top.contains(el)) continue;
       let cover = top; let fixedCover = null;
       while (cover && cover !== document.body) { const p = getComputedStyle(cover).position; if (p === 'fixed' || p === 'sticky') { fixedCover = cover; break; } cover = cover.parentElement; }
+      if (fixedCover && !fixedCover.closest('.site-header')) {
+        // A control passing under a sticky dock while the page scrolls is normal. It is a bug when a keyboard
+        // user tabbing to it still lands under the dock: focus it (the browser scrolls it into view) and look again.
+        const root = document.documentElement; const y0 = window.scrollY; const prior = root.style.scrollBehavior;
+        root.style.scrollBehavior = 'auto';
+        try { el.focus(); } catch { /* not focusable: stays covered */ }
+        const r2 = el.getBoundingClientRect();
+        const t2 = document.elementFromPoint(r2.left + r2.width / 2, r2.top + r2.height / 2);
+        const clear = r2.top >= 0 && r2.bottom <= vh && !!t2 && (el.contains(t2) || t2.contains(el));
+        window.scrollTo({ top: y0, behavior: 'instant' }); root.style.scrollBehavior = prior;
+        if (clear) continue;
+      }
       if (fixedCover && !fixedCover.closest('.site-header')) covered.push(`${label(el)} "${(el.textContent || el.name || '').trim().slice(0, 24)}" covered by ${label(fixedCover)}`);
     }
     return { y: Math.round(window.scrollY), height: document.documentElement.scrollHeight, vh, max, stickyHeights, covered };
@@ -112,7 +124,7 @@ export async function scrollCheck(page, { name, outDir, shot = true }) {
   const shifts = await page.evaluate(() => window.__shifts);
   if (shifts === null) warns.push(`${name}: layout-shift observer unsupported in this browser`);
   const cls = (shifts || []).reduce((s, e) => s + e.value, 0);
-  if (cls > THRESHOLDS.clsFail) fails.push(`${SCROLL_JUMP} ${name}: layout shift ${cls.toFixed(3)} > ${THRESHOLDS.clsFail}`);
+  if (cls > THRESHOLDS.clsFail) fails.push(`${SCROLL_JUMP} ${name}: layout shift ${cls.toFixed(3)} > ${THRESHOLDS.clsFail} (${[...new Set((shifts || []).flatMap((e) => e.nodes || []))].join(', ') || 'no source'})`);
   else if (cls > THRESHOLDS.clsWarn) warns.push(`${name}: layout shift ${cls.toFixed(3)} (warn >${THRESHOLDS.clsWarn})`);
   return { name, cls: Number(cls.toFixed(4)), steps: steps.length, pageHeight: first.height, fails, warns, flags, footer };
 }
