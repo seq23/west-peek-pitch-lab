@@ -68,3 +68,30 @@ test('the profile form POSTs to the capture route with no page errors and nothin
   expect(pageErrors, 'no uncaught page errors (a missing import shows here)').toEqual([]);
   expect(consoleErrors, 'no console errors (a failed module import shows here)').toEqual([]);
 });
+
+// The 22 Dec 2026 outage again, on purpose: the page script's submit handler is gone (a clone of the form
+// has no listeners, exactly what a script that threw before attaching it leaves behind). The browser's own
+// submit must then be a POST with the founder's details in the body and none in any URL.
+test('with the page script dead, the native form submit is a POST and never puts the founder in a URL', async ({ page }) => {
+  const requests = [];
+  page.on('request', (request) => requests.push({ method: request.method(), url: request.url(), body: request.postData() || '' }));
+  await page.route('**/api/session', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'session_ready', sessionToken: 'test-session-token', expiresAt: Date.now() + 600000 }) }));
+  await page.route('https://challenges.cloudflare.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: TURNSTILE_STUB }));
+
+  await page.goto('/practice/');
+  await expect(page.locator('[data-profile-form]')).toBeVisible();
+  await page.evaluate(() => { const form = document.querySelector('[data-profile-form]'); form.replaceWith(form.cloneNode(true)); });
+  await page.getByRole('textbox', { name: /^Name\b/i }).fill(FOUNDER.name);
+  await page.getByRole('textbox', { name: /^Work email\b/i }).fill(FOUNDER.email);
+  await page.getByLabel(/Company or project/i).fill(FOUNDER.company);
+  // Whatever the server answers to the stray POST, only the request itself is under test.
+  await page.route((url) => url.pathname === '/practice/' || url.pathname === '/practice', (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 200, contentType: 'text/html', body: '<p>posted</p>' }) : route.fallback()));
+  const posted = page.waitForRequest((request) => request.method() !== 'GET' || /[?&](name|email)=/i.test(request.url()), { timeout: 15_000 });
+  await page.getByRole('button', { name: /Continue to your first question/i }).click();
+  const request = await posted;
+
+  expect(request.method(), 'the dead-script submit must be a POST').toBe('POST');
+  expect(new URL(request.url()).search, 'no query string on the form action').toBe('');
+  const leaked = (text) => /test-founder|TEST(\+|%20|\s)Founder|TEST(\+|%20|\s)Co\b/i.test(decodeURIComponent(text.replace(/\+/g, '%20')));
+  expect(requests.filter((r) => leaked(r.url)), 'no request URL carries the founder name, email or company').toEqual([]);
+});

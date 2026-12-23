@@ -93,6 +93,10 @@ for (const fn of ['prepareLeadSession', 'syncProfileCapture', 'flushPendingProfi
   if (new RegExp(`\\b${fn}\\(`).test(body)) assert.match(practiceFlowSource, new RegExp(`^import \\{[^}]*\\b${fn}\\b[^}]*\\} from `, 'm'), `practiceFlow calls ${fn} but does not import it`);
 }
 
+// Her ruling 22 Dec 2026: the profile form is method="post", so if the page script ever fails to attach its submit
+// handler the browser still POSTs (founder details in the request body) and never falls back to a GET with them in the URL.
+assert.match(practiceFlowSource, /<form data-profile-form method="post"[^>]*>/, 'the profile form must declare method="post"');
+
 const registry = JSON.parse(readFileSync('config/env.registry.json', 'utf8'));
 const registeredKeys = new Set(registry.variables.map((item) => item.key));
 for (const key of ['NETWORK_OS_PITCH_LAB_PACKET_ENDPOINT','NETWORK_OS_PITCH_LAB_PROFILE_ENDPOINT','NETWORK_OS_PROFILE_CAPTURE_ENABLED']) {
