@@ -1,0 +1,60 @@
+// POST /practice/: the founder profile form when the page script is dead or JavaScript is off.
+// Until 23 Dec 2026 that submit got a bare 405 and the founder's details were lost.
+//
+// Only POST is exported, so GET and HEAD keep serving the static page
+// (https://developers.cloudflare.com/pages/functions/api-reference/#onrequests).
+//
+// The founder goes through the same lead path as the scripted form (storeProfileLead). A plain form
+// cannot carry the signed session or a Turnstile token, so this door has its own, tighter guard
+// (guardPlainFormLead): same-site check, honeypot, validation, per-IP limit and a small daily ceiling.
+// Every answer is a plain page that needs no script. Anything not saved gives the form back with what
+// the founder typed; a failure on our side also emails the developer (no founder details in the email).
+import { guardPlainFormLead, sanitizeProfileBody } from '../../src/server/security/leadCaptureGuard.mjs';
+import { storeProfileLead } from '../../src/server/network/storeProfileLead.mjs';
+import { alarmPlainFormLead } from '../../src/server/security/stuckAlarm.mjs';
+import { profileFormHtml } from '../../src/runtime/profileFormMarkup.mjs';
+
+const HEADERS = {
+  'content-type': 'text/html; charset=utf-8',
+  'cache-control': 'no-store',
+  'x-robots-tag': 'noindex',
+  'referrer-policy': 'same-origin',
+  'content-security-policy': "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+};
+
+function page(status, title, inner) {
+  return new Response(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${title} — West Peek Pitch Lab</title>
+  <link rel="icon" href="/assets/brand/west-peek-mark.png" type="image/png" />
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body data-route="/practice">
+  <header class="site-header session-header"><a class="brand" href="/" aria-label="West Peek Pitch Lab home"><img src="/assets/brand/west-peek-logo.jpg" alt="West Peek Ventures" /><span>Pitch Lab</span></a></header>
+  <main>${inner}</main>
+</body>
+</html>`, { status, headers: HEADERS });
+}
+
+const gotIt = () => page(200, 'We got it', `<section class="boundary-card" data-plain-form-result="received"><h1>We got it.</h1><p>West Peek has your name, email and company.</p><p>The practice room itself needs JavaScript. To practice your pitch with AI Scooter, turn JavaScript on or try another browser, then open the practice page again.</p><div class="actions"><a class="button primary" href="/practice/">Open the practice page</a></div><p class="profile-privacy">Want your details changed or removed? Go to <a href="/delete-my-info/">Delete / Update My Info</a>.</p></section>`);
+
+const tryAgain = (status, message, values) => page(status, 'Not sent yet', `<section class="boundary-card" data-plain-form-result="not-saved"><h1>Your details were not sent yet.</h1></section>${profileFormHtml({ values, error: message })}`);
+
+export async function onRequestPost({ request, env }) {
+  const guard = await guardPlainFormLead({ request, env });
+  let failure = guard.ok ? null : guard;
+  if (guard.ok) {
+    const body = sanitizeProfileBody(guard.body);
+    const { status, answer } = await storeProfileLead({ body, env, claim: guard.claim, context: 'Captured at the Pitch Lab profile gate (plain form, no page script).' });
+    if (answer.received) return gotIt();
+    failure = status === 400
+      ? { status, message: 'Name, a valid email, and company or project are required.' }
+      : { status: 503, message: 'We could not save your details just now. Please press the button again in a few minutes.', alarmId: body.submissionId, code: answer.error_code };
+  }
+  if (failure.received) return gotIt();
+  if (failure.alarmId) await alarmPlainFormLead(env, { submissionId: failure.alarmId, lastErrorCode: failure.code });
+  return tryAgain(failure.status, failure.message, guard.values);
+}

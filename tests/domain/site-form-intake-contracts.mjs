@@ -98,7 +98,11 @@ ok(config.timeoutMs > 0, 'a timeout is always set, so a slow door cannot hold a 
 }
 
 // --- both destinations, and the reversal that is deliberate ---------------
-const profileHandler = readFileSync(new URL('../../functions/api/pitch/profile-capture.js', import.meta.url), 'utf8');
+// Both profile routes (the page script's and the no-script form's) go through one lead path.
+const profileHandler = readFileSync(new URL('../../src/server/network/storeProfileLead.mjs', import.meta.url), 'utf8');
+for (const file of ['api/pitch/profile-capture.js', 'practice/index.js']) {
+  ok(readFileSync(new URL(`../../functions/${file}`, import.meta.url), 'utf8').includes('await storeProfileLead({'), `${file} stores through the shared lead path`);
+}
 const shareHandler = readFileSync(new URL('../../functions/api/pitch/share.js', import.meta.url), 'utf8');
 const client = readFileSync(new URL('../../src/server/network/siteFormIntakeClient.mjs', import.meta.url), 'utf8');
 const legacyClient = readFileSync(new URL('../../src/server/network/networkOsClient.mjs', import.meta.url), 'utf8');

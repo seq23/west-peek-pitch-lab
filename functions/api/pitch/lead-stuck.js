@@ -9,13 +9,12 @@
 // Needs only the signed session (the usual reason a lead is stuck is that the challenge or the
 // limit store is refusing). Not a write path: nothing reaches Network OS or the sheet from here.
 import { jsonResponse, verifySessionToken, readBody, store, clientIp } from '../../../src/server/security/paidEndpointGuard.mjs';
-import { sendStuckAlarm } from '../../../src/server/security/stuckAlarm.mjs';
+import { sendStuckAlarm, STUCK_MAIL_PER_HOUR as MAIL_PER_HOUR } from '../../../src/server/security/stuckAlarm.mjs';
 import { sanitizeSubmissionId } from '../../../src/server/security/leadCaptureGuard.mjs';
 
 const MAX_BODY = 1024;
 const PER_IP_PER_HOUR = 5;
 const SEEN_TTL = 30 * 86400;
-const MAIL_PER_HOUR = 4;
 
 export async function onRequestPost({ request, env }) {
   const read = await readBody(request, MAX_BODY);

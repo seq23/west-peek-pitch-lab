@@ -17,11 +17,16 @@
 // the daily ceiling bound the rest.
 
 import { safeCell } from '../network/siteFormIntakeClient.mjs';
-import { jsonResponse, verifySessionToken, readBody, store, clientIp } from './paidEndpointGuard.mjs';
+import { jsonResponse, verifySessionToken, readBody, store, clientIp, sha256 } from './paidEndpointGuard.mjs';
+import { validateFounderContact } from '../network/pitchLabHandoffContract.mjs';
+import { HONEYPOT_FIELD } from '../../runtime/profileFormMarkup.mjs';
 
 export const LEAD_ENDPOINTS = {
   profile_capture: { maxBodyBytes: 16384, perHourIp: 6, perHourSession: 4, idempotent: true },
-  share: { maxBodyBytes: 32768, perHourIp: 6, perHourSession: 3 }
+  share: { maxBodyBytes: 32768, perHourIp: 6, perHourSession: 3 },
+  // The no-script form (POST /practice/). No session and no Turnstile are possible there, so its own
+  // daily ceiling is small: a script posing as a browser can add at most this many rows a day.
+  profile_plain_form: { maxBodyBytes: 8192, perHourIp: 3, perDay: 40 }
 };
 const DAILY_CEILING_DEFAULT = 1000;
 
@@ -45,11 +50,11 @@ async function countAgainstLimits(env, endpoint, sid, request, nowMs) {
   const kv = store(env);
   const hour = Math.floor(nowMs / 3600000);
   const day = new Date(nowMs).toISOString().slice(0, 10);
-  const ceiling = Number(getEnv(env, 'LEAD_DAILY_MAX_WRITES')) || DAILY_CEILING_DEFAULT;
+  const ceiling = policy.perDay || Number(getEnv(env, 'LEAD_DAILY_MAX_WRITES')) || DAILY_CEILING_DEFAULT;
   const checks = [
     [`pl:lead:day:${endpoint}:${day}`, ceiling, 86400],
     [`pl:lead:ip:${endpoint}:${clientIp(request)}:${hour}`, policy.perHourIp, 3600],
-    [`pl:lead:sid:${endpoint}:${sid}:${hour}`, policy.perHourSession, 3600]
+    ...(sid ? [[`pl:lead:sid:${endpoint}:${sid}:${hour}`, policy.perHourSession, 3600]] : [])
   ];
   try {
     const counts = [];
@@ -98,6 +103,72 @@ export async function guardLeadRequest({ request, env = {}, endpoint, fetchImpl 
   return { ok: true, body: read.value, claim: claimed.claim };
 }
 
+// ---- the no-script form (POST /practice/) -------------------------------------------------------
+// A plain HTML form cannot send the session header or solve Turnstile. What stands in for them: the
+// browser's own same-site headers, the honeypot, validation before anything is counted, 3 an hour per
+// IP and policy.perDay in all. A caller can forge the headers, so the daily ceiling is the real bound.
+function sameSite(request) {
+  const site = request.headers.get('sec-fetch-site');
+  if (site && site !== 'same-origin') return false;
+  const origin = request.headers.get('origin');
+  if (origin) return origin === new URL(request.url).origin;
+  return site === 'same-origin';
+}
+const PLAIN = {
+  notOurs: 'We could not confirm this came from the Pitch Lab page. Please fill in the form below.',
+  tooLarge: 'That was too long to send. Please shorten it and try again.',
+  honeypot: 'A hidden box on the form was filled in, often by an autofill tool. Please press the button again.',
+  invalid: 'Name, a valid email, and company or project are required.',
+  limited: 'Too many tries from this connection. Please press the button again in an hour.',
+  down: 'We could not save your details just now. Please press the button again in a few minutes.'
+};
+
+// Returns { ok: true, body, claim, values } or { ok: false, status, message, values } plus
+// received: true (this exact submission is already stored) or alarmId + code (our side failed).
+export async function guardPlainFormLead({ request, env = {}, nowMs = Date.now() }) {
+  const endpoint = 'profile_plain_form';
+  const policy = LEAD_ENDPOINTS[endpoint];
+  const refuse = (status, message, extra = {}) => ({ ok: false, status, message, values: {}, ...extra });
+  if (!sameSite(request)) return refuse(403, PLAIN.notOurs);
+  if (!/^application\/x-www-form-urlencoded\b/i.test(request.headers.get('content-type') || '')) return refuse(415, PLAIN.notOurs);
+  if (Number(request.headers.get('content-length') || 0) > policy.maxBodyBytes) return refuse(413, PLAIN.tooLarge);
+  const raw = await request.text();
+  if (raw.length > policy.maxBodyBytes) return refuse(413, PLAIN.tooLarge);
+  const form = new URLSearchParams(raw);
+  const values = Object.fromEntries([['name', 160], ['email', 254], ['companyName', 180], ['website', 240]].map(([key, max]) => [key, (form.get(key) || '').slice(0, max)]));
+  if (form.get(HONEYPOT_FIELD)) return refuse(400, PLAIN.honeypot, { values });
+  const founder = founderOf(values);
+  if (!validateFounderContact(founder).ok) return refuse(400, PLAIN.invalid, { values });
+
+  // No script means no random id from the browser: the same details are the same submission, so a
+  // refresh or a second tap is answered from the first one's record.
+  const submissionId = `plain-${await sha256(JSON.stringify(Object.values(founder).map((v) => v.toLowerCase())))}`;
+  const today = new Date(nowMs).toISOString().slice(0, 10);
+  const down = (alarmId, code) => refuse(503, PLAIN.down, { values, alarmId, code });
+  if (!limitStoreBound(env)) return down(submissionId, 'LIMITS_UNAVAILABLE');
+  const claimed = await claimSubmission(env, endpoint, submissionId);
+  if (!claimed.ok) {
+    const { status } = claimed.response;
+    if (status === 200 || status === 202) return refuse(status, '', { values, received: true });
+    if (status === 409) return refuse(409, 'Your details are already being saved. Please press the button again in a minute to check.', { values });
+    return down(submissionId, 'LIMITS_UNAVAILABLE');
+  }
+  const limited = await countAgainstLimits(env, endpoint, '', request, nowMs);
+  if (limited) {
+    await settleSubmission(claimed.claim, { stored: false });
+    if (limited.status !== 429) return down(submissionId, 'LIMITS_UNAVAILABLE');
+    // The per-day ceiling turns away real founders, so it alarms (once a day); one IP's limit does not.
+    if (limited.headers.get('retry-after') === '3600') return refuse(429, 'We could not take more sign-ups this way today. Please try again tomorrow, or turn JavaScript on and reload the practice page.', { values, alarmId: `plain-form-daily-ceiling-${today}`, code: 'DAILY_CEILING' });
+    return refuse(429, PLAIN.limited, { values });
+  }
+  const body = {
+    founder: values,
+    // The notice sits on the form itself, above the button; these are the values the page script sends.
+    consent: { profileCaptureNoticeShown: true, consentVersion: 'pitch-lab-profile-v1', consentedAt: new Date(nowMs).toISOString(), disclaimersAcknowledged: Object.fromEntries(ACK_KEYS.profile.map((key) => [key, true])) },
+    submissionId
+  };
+  return { ok: true, body, claim: claimed.claim, values };
+}
 
 // ---- one submission, one profile (idempotency key) ----------------------------------------------
 // The browser mints a random id per submission and sends it with every try (retry, second tap, next

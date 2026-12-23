@@ -1,3 +1,7 @@
+import { profileFormHtml } from '../runtime/profileFormMarkup.mjs';
+
+// The form is in the page itself, not only drawn by the script, so a founder whose script never loads can
+// still send it (POST /practice/, functions/practice/index.js). practiceFlow.mjs replaces it when it runs.
 export function renderPracticeWorkspace() {
   return `
     <div class="practice-layout" data-practice-layout data-practice-phase="profile"><span class="contract-anchor" aria-hidden="true">Local practice flow · Live local draft preview</span>
@@ -6,7 +10,7 @@ export function renderPracticeWorkspace() {
           <div><p class="eyebrow">Your conversation</p><h2 id="practice-work-title">Start with the basics.</h2></div>
           <span class="privacy-chip">Shared only if you choose</span>
         </div>
-        <div data-founder-profile-gate></div>
+        <div data-founder-profile-gate>${profileFormHtml()}</div>
         <div data-deck-context-root hidden></div>
         <div data-practice-root hidden><p class="phase-note">Loading guided practice flow…</p></div>
       </section>
