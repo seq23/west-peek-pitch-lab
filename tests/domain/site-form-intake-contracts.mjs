@@ -44,7 +44,7 @@ ok(config.timeoutMs > 0, 'a timeout is always set, so a slow door cannot hold a 
 // --- the happy path, driven ----------------------------------------------
 {
   const { calls, fetchImpl } = stub(okResponse);
-  const result = await addFounderToNetworkSheet({ founder: FOUNDER, form: 'pitch_lab_profile', context: 'At the profile gate.' }, ENV, fetchImpl);
+  const result = await addFounderToNetworkSheet({ founder: FOUNDER, form: 'pitch_lab_profile', networkOptIn: true, context: 'At the profile gate.' }, ENV, fetchImpl);
   equal(result, 'ok', 'a successful write reports ok');
   equal(calls.length, 1, 'exactly one call is made');
   const { body, init, url } = calls[0];
@@ -65,36 +65,45 @@ ok(config.timeoutMs > 0, 'a timeout is always set, so a slow door cannot hold a 
 // The share step is tagged distinctly from the profile step.
 {
   const { calls, fetchImpl } = stub(okResponse);
-  await addFounderToNetworkSheet({ founder: FOUNDER, form: 'pitch_lab_share' }, ENV, fetchImpl);
+  await addFounderToNetworkSheet({ founder: FOUNDER, form: 'pitch_lab_share', networkOptIn: true }, ENV, fetchImpl);
   equal(calls[0].body.form, 'pitch_lab_share', 'the share step is tagged as its own form');
 }
 
 // An explicit submission id is honoured, so the caller can make a retry idempotent.
 {
   const { calls, fetchImpl } = stub(okResponse);
-  await addFounderToNetworkSheet({ founder: FOUNDER, form: 'pitch_lab_share', submissionId: 'fixed-id-123' }, ENV, fetchImpl);
+  await addFounderToNetworkSheet({ founder: FOUNDER, form: 'pitch_lab_share', networkOptIn: true, submissionId: 'fixed-id-123' }, ENV, fetchImpl);
   equal(calls[0].body.submission_id, 'fixed-id-123', 'a supplied submission id is used verbatim');
 }
 
 // --- failure never reaches the founder ------------------------------------
 {
   const { fetchImpl } = stub({ ok: false, status: 503, json: async () => ({ ok: false, error_code: 'SHARED_SECRET_MISSING' }) });
-  equal(await addFounderToNetworkSheet({ founder: FOUNDER, form: 'pitch_lab_profile' }, ENV, fetchImpl), 'failed', 'a door error reports failed rather than throwing');
+  equal(await addFounderToNetworkSheet({ founder: FOUNDER, form: 'pitch_lab_profile', networkOptIn: true }, ENV, fetchImpl), 'failed', 'a door error reports failed rather than throwing');
 }
 {
   const fetchImpl = async () => { throw new Error('offline'); };
-  equal(await addFounderToNetworkSheet({ founder: FOUNDER, form: 'pitch_lab_profile' }, ENV, fetchImpl), 'failed', 'a network error reports failed rather than throwing');
+  equal(await addFounderToNetworkSheet({ founder: FOUNDER, form: 'pitch_lab_profile', networkOptIn: true }, ENV, fetchImpl), 'failed', 'a network error reports failed rather than throwing');
 }
 {
   const { calls, fetchImpl } = stub(okResponse);
-  equal(await addFounderToNetworkSheet({ founder: FOUNDER, form: 'pitch_lab_profile' }, {}, fetchImpl), 'not_configured', 'an unconfigured door reports not_configured');
+  equal(await addFounderToNetworkSheet({ founder: FOUNDER, form: 'pitch_lab_profile', networkOptIn: true }, {}, fetchImpl), 'not_configured', 'an unconfigured door reports not_configured');
   equal(calls.length, 0, 'an unconfigured door is not called at all');
 }
 {
   const { calls, fetchImpl } = stub(okResponse);
-  equal(await addFounderToNetworkSheet({ founder: { email: 'nope' }, form: 'pitch_lab_profile' }, ENV, fetchImpl), 'invalid', 'a malformed email is refused before any call');
-  equal(await addFounderToNetworkSheet({ founder: FOUNDER, form: 'made_up' }, ENV, fetchImpl), 'invalid', 'an unknown form name is refused');
+  equal(await addFounderToNetworkSheet({ founder: { email: 'nope' }, form: 'pitch_lab_profile', networkOptIn: true }, ENV, fetchImpl), 'invalid', 'a malformed email is refused before any call');
+  equal(await addFounderToNetworkSheet({ founder: FOUNDER, form: 'made_up', networkOptIn: true }, ENV, fetchImpl), 'invalid', 'an unknown form name is refused');
   equal(calls.length, 0, 'nothing invalid reaches the door');
+}
+{
+  // Her legal call: nobody is added to the founder network unless the explicit opt-in is exactly true.
+  const { calls, fetchImpl } = stub(okResponse);
+  for (const flag of [undefined, false, 'yes', 'true', 1, null, {}]) {
+    equal(await addFounderToNetworkSheet({ founder: FOUNDER, form: 'pitch_lab_profile', networkOptIn: flag }, ENV, fetchImpl), 'not_consented', `networkOptIn=${JSON.stringify(flag)} is not consent`);
+  }
+  equal(await addFounderToNetworkSheet({ founder: FOUNDER, form: 'pitch_lab_share' }, ENV, fetchImpl), 'not_consented', 'a call with no flag at all is not consent');
+  equal(calls.length, 0, 'a missing or forged opt-in never reaches the door');
 }
 
 // --- both destinations, and the reversal that is deliberate ---------------

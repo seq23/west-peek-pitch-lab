@@ -3,6 +3,7 @@
 // sent again (same submission id) on the next visit if it did not. 400/413 are the caller's own fault
 // (retrying cannot help): the founder is told which fields to fix. 202 + received:true is received.
 import { prepareLeadSession, postLead, postWithSession } from './leadSession.mjs';
+import { NETWORK_OPT_IN_VERSION } from './networkOptIn.mjs';
 
 export const STORAGE_PROFILE_CAPTURE_STATUS_KEY = 'west-peek-pitch-lab.profile-capture-status.v1';
 export const STORAGE_PENDING_PROFILE_LEAD_KEY = 'west-peek-pitch-lab.pending-profile-lead.v1';
@@ -14,6 +15,9 @@ const REJECTED_STATUS = new Set([400, 413]);
 function newConsent() {
   return {
     profileCaptureNoticeShown: true,
+    // Only ever built for a person who ticked the founder-network box (practiceFlow checks); the server checks again.
+    networkOptIn: true,
+    networkOptInVersion: NETWORK_OPT_IN_VERSION,
     consentVersion: 'pitch-lab-profile-v1',
     consentedAt: new Date().toISOString(),
     disclaimersAcknowledged: { ai_disclosure: true, answers_private_until_share: true, no_guaranteed_follow_up: true, network_review_only: true }
@@ -59,6 +63,13 @@ function sendRecord(rec) {
     try {
       const response = await postLead('/api/pitch/profile-capture', { founder: rec.profile, consent: rec.consent, aiPersona: 'AI Scooter', submissionId: rec.id });
       const body = await response.json().catch(() => ({}));
+      // The server answers a request it will not act on (box not ticked, or old wording): nothing was added, so there is nothing to retry.
+      if (body?.ok === true && body?.network_added === false) {
+        clearQueued(rec.id);
+        const status = { ok: true, notAdded: true, received: false, capturedAt: null };
+        saveProfileCaptureStatus(status);
+        return status;
+      }
       if (body?.ok === true || (response.status === 202 && body?.received === true)) {
         clearQueued(rec.id);
         const status = { ok: true, received: true, reviewPending: body?.ok !== true, intakeId: body.intake_id || '', profileId: body.profile_id || '', reviewStatus: body.review_status || 'lead_captured', databaseWriteStatus: body.database_write_status || 'stored', capturedAt: new Date().toISOString() };
@@ -80,6 +91,9 @@ function sendRecord(rec) {
   inflight.set(rec.id, run);
   return run;
 }
+
+// The person unticked the box: whatever is queued for sending is removed.
+export function dropQueuedProfileLead() { try { localStorage.removeItem(STORAGE_PENDING_PROFILE_LEAD_KEY); } catch { /* storage blocked */ } }
 
 function clearQueued(id) {
   const queued = loadJson(STORAGE_PENDING_PROFILE_LEAD_KEY, null);
@@ -105,14 +119,20 @@ async function reportIfStuck(rec, errorCode) {
 export async function flushPendingProfileLead() {
   const queued = loadJson(STORAGE_PENDING_PROFILE_LEAD_KEY, null);
   if (!queued?.profile || !profileComplete(queued.profile)) return null;
+  // A lead queued before the opt-in box existed never carried a tick. It is not sent: dropped, so nobody is added by an old queue.
+  if (queued.consent?.networkOptIn !== true) { clearQueued(queued.id); return null; }
   if (!queued.id) return syncProfileCapture(queued.profile, queued.consent || newConsent());
   await prepareLeadSession();
   return sendRecord(queued);
 }
 
+// Said when the box was left unticked (profile stays in this browser; nothing leaves it).
+export const NOT_ON_NETWORK_SENTENCE = 'Not on the West Peek founder network: you left the box unticked, so nothing about you was sent to West Peek.';
+
 // The sentence under the profile form for each outcome. Says what is true: received, or kept here.
 export function describeCaptureStatus(status = {}) {
-  if (status.ok) return status.reviewPending ? 'We received your details. West Peek will review them. You can carry on.' : 'Profile saved with West Peek. West Peek receives your pitch answers only if you choose to share.';
+  if (status.notAdded) return NOT_ON_NETWORK_SENTENCE;
+  if (status.ok) return status.reviewPending ? 'You asked to join the West Peek founder network and we received your details. West Peek will review them. You can carry on.' : 'You are on the West Peek founder network. West Peek receives your pitch answers only if you choose to share.';
   if (status.rejected) return `We could not save your profile. Please check your ${(status.fix || []).join(', ')} and submit again.`;
   return 'Your details are saved in this browser and have not reached West Peek yet. You can carry on; they are sent again automatically when you next open Pitch Lab.';
 }

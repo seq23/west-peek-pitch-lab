@@ -20,6 +20,7 @@ import { safeCell } from '../network/siteFormIntakeClient.mjs';
 import { jsonResponse, verifySessionToken, readBody, store, clientIp, sha256 } from './paidEndpointGuard.mjs';
 import { validateFounderContact } from '../network/pitchLabHandoffContract.mjs';
 import { HONEYPOT_FIELD } from '../../runtime/profileFormMarkup.mjs';
+import { NETWORK_OPT_IN_FIELD, NETWORK_OPT_IN_VALUE, NETWORK_OPT_IN_VERSION } from '../../runtime/networkOptIn.mjs';
 
 export const LEAD_ENDPOINTS = {
   profile_capture: { maxBodyBytes: 16384, perHourIp: 6, perHourSession: 4, idempotent: true },
@@ -140,9 +141,13 @@ export async function guardPlainFormLead({ request, env = {}, nowMs = Date.now()
   if (raw.length > policy.maxBodyBytes) return refuse(413, PLAIN.tooLarge);
   const form = new URLSearchParams(raw);
   const values = Object.fromEntries([['name', 160], ['email', 254], ['companyName', 180], ['website', 240]].map(([key, max]) => [key, (form.get(key) || '').slice(0, max)]));
+  values.networkOptIn = form.get(NETWORK_OPT_IN_FIELD) === NETWORK_OPT_IN_VALUE; // only so a re-drawn form keeps the tick
   if (form.get(HONEYPOT_FIELD)) return refuse(400, PLAIN.honeypot, { values });
   const founder = founderOf(values);
   if (!validateFounderContact(founder).ok) return refuse(400, PLAIN.invalid, { values });
+  // The founder-network box (her legal call, 23 Dec 2026). A browser sends it only when ticked; the value
+  // must be the exact one the form carries. Not ticked: nothing is stored or sent, so no claim, no counters.
+  if (!values.networkOptIn) return refuse(200, '', { values, notAdded: true });
 
   // No script means no random id from the browser: the same details are the same submission, so a
   // refresh or a second tap is answered from the first one's record.
@@ -168,7 +173,7 @@ export async function guardPlainFormLead({ request, env = {}, nowMs = Date.now()
   const body = {
     founder: values,
     // The notice sits on the form itself, above the button; these are the values the page script sends.
-    consent: { profileCaptureNoticeShown: true, consentVersion: 'pitch-lab-profile-v1', consentedAt: new Date(nowMs).toISOString(), disclaimersAcknowledged: Object.fromEntries(ACK_KEYS.profile.map((key) => [key, true])) },
+    consent: { profileCaptureNoticeShown: true, networkOptIn: true, networkOptInVersion: NETWORK_OPT_IN_VERSION, consentVersion: 'pitch-lab-profile-v1', consentedAt: new Date(nowMs).toISOString(), disclaimersAcknowledged: Object.fromEntries(ACK_KEYS.profile.map((key) => [key, true])) },
     submissionId
   };
   return { ok: true, body, claim: claimed.claim, values };
@@ -244,6 +249,9 @@ export function sanitizeProfileBody(body) {
     founder: founderOf(body?.founder),
     consent: {
       profileCaptureNoticeShown: c?.profileCaptureNoticeShown === true,
+      // The founder-network opt-in: only the exact boolean true counts, and only with the current wording's version.
+      networkOptIn: c?.networkOptIn === true,
+      networkOptInVersion: text(c?.networkOptInVersion, 60),
       consentVersion: text(c?.consentVersion, 40),
       consentedAt: isoOrEmpty(c?.consentedAt),
       disclaimersAcknowledged: acks(c?.disclaimersAcknowledged, ACK_KEYS.profile)

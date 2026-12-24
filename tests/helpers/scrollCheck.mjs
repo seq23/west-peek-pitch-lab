@@ -28,7 +28,7 @@ export async function installShiftObserver(page) {
 }
 
 async function snapshot(page) {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
     const vh = window.innerHeight;
     const max = Math.max(0, document.documentElement.scrollHeight - vh);
     const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
@@ -60,7 +60,11 @@ async function snapshot(page) {
         const r2 = el.getBoundingClientRect();
         const t2 = document.elementFromPoint(r2.left + r2.width / 2, r2.top + r2.height / 2);
         const clear = r2.top >= 0 && r2.bottom <= vh && !!t2 && (el.contains(t2) || t2.contains(el));
-        window.scrollTo({ top: y0, behavior: 'instant' }); root.style.scrollBehavior = prior;
+        // WebKit finishes the focus scroll a frame or two later: wait two frames, put smooth scrolling back, then set the position again.
+        window.scrollTo({ top: y0, behavior: 'instant' });
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        root.style.scrollBehavior = prior;
+        window.scrollTo({ top: y0, behavior: 'instant' });
         if (clear) continue;
       }
       if (fixedCover && !fixedCover.closest('.site-header')) covered.push(`${label(el)} "${(el.textContent || el.name || '').trim().slice(0, 24)}" covered by ${label(fixedCover)}`);

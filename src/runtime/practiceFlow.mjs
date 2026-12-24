@@ -19,7 +19,8 @@ function loadJson(key, fallback = {}) {
   } catch { return fallback; }
 }
 function saveJson(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
-import { syncProfileCapture, flushPendingProfileLead, describeCaptureStatus } from './profileLeadSync.mjs';
+import { syncProfileCapture, flushPendingProfileLead, describeCaptureStatus, dropQueuedProfileLead, NOT_ON_NETWORK_SENTENCE } from './profileLeadSync.mjs';
+import { NETWORK_OPT_IN_FIELD, NETWORK_OPT_IN_VALUE } from './networkOptIn.mjs';
 import { prepareLeadSession } from './leadSession.mjs';
 import { profileFormHtml } from './profileFormMarkup.mjs';
 function loadAnswers() { return loadJson(STORAGE_ANSWERS_KEY, {}); }
@@ -119,13 +120,19 @@ function renderProfileForm(root, onComplete) {
   root.querySelector('[data-profile-form]').addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const profile = { name: normalizeAnswer(data.get('name')), email: normalizeAnswer(data.get('email')).toLowerCase(), companyName: normalizeAnswer(data.get('companyName')), website: normalizeAnswer(data.get('website')) };
+    const profile = { name: normalizeAnswer(data.get('name')), email: normalizeAnswer(data.get('email')).toLowerCase(), companyName: normalizeAnswer(data.get('companyName')), website: normalizeAnswer(data.get('website')), networkOptIn: data.get(NETWORK_OPT_IN_FIELD) === NETWORK_OPT_IN_VALUE };
     const error = root.querySelector('[data-profile-error]');
     if (!profileComplete(profile)) { error.textContent = 'Name, a valid email, and company or project are required.'; error.hidden = false; return; }
     saveJson(STORAGE_PROFILE_KEY, profile);
     renderProfileGate(root, onComplete);
     // The form is replaced by the summary above, so the sentence lives on the gate, where it is seen.
-    showProfileSyncStatus('saving', 'Saving your basic founder profile…');
+    if (!profile.networkOptIn) {
+      // Unticked: practice goes on and nothing is sent. A lead queued from an earlier tick is dropped too.
+      dropQueuedProfileLead();
+      showProfileSyncStatus('synced', NOT_ON_NETWORK_SENTENCE);
+      return;
+    }
+    showProfileSyncStatus('saving', 'Adding you to the West Peek founder network…');
     syncProfileCapture(profile).then((status) => showProfileSyncStatus(status.ok ? 'synced' : (status.rejected ? 'rejected' : 'pending'), describeCaptureStatus(status)));
   });
 }
