@@ -2,8 +2,8 @@
 // (the /privacy section, the footer, the trust notes, the "Before you generate" notice) renders from here.
 // A domain test (tests/domain/ai-processors-contracts.mjs) scans functions/ and src/server for provider
 // hosts and *_API_KEY names and fails when one is missing from this file, or listed here but not in code.
-// Written 23 Dec 2026 from the code on main. PR #32 (voice cache, paid video off by default) changes the
-// voice/video setup: revisit this list when it merges.
+// Written 23 Dec 2026 from the code on main. Paid video is off by default (AVATAR_PAID_VIDEO_ENABLED, PR #32), so
+// every sentence names the video companies only "when video recaps are switched on" (walk 23 Dec 2026).
 
 // stage: 'card' = the founder's pitch answers go there; 'recap' = only the short generated summary script goes there.
 export const AI_PROCESSORS = [
@@ -36,4 +36,4 @@ export const VOICE_PROCESSOR_NAMES = joinPlain(names(AI_PROCESSORS.filter((p) =>
 export const VIDEO_PROCESSOR_NAMES = joinPlain(names(AI_PROCESSORS.filter((p) => ['did', 'heygen', 'makeugc'].includes(p.id))));
 
 // One sentence, used by the footer, the trust notes and the notice before Generate.
-export const PROCESSOR_SENTENCE = `To write your Story Card, your answers are sent to outside AI services (${CARD_PROCESSOR_NAMES}); a short summary then goes to ${VOICE_PROCESSOR_NAMES} (voice) and ${VIDEO_PROCESSOR_NAMES} (video) for Scooter\u2019s spoken recap. Some of these companies may keep it and use it to train their models under their own terms.`;
+export const PROCESSOR_SENTENCE = `To write your Story Card, your answers are sent to outside AI services (${CARD_PROCESSOR_NAMES}); a short summary then goes to ${VOICE_PROCESSOR_NAMES} (voice) (and, only when video recaps are switched on, to ${VIDEO_PROCESSOR_NAMES} for video) for Scooter\u2019s spoken recap. Some of these companies may keep it and use it to train their models under their own terms.`;
