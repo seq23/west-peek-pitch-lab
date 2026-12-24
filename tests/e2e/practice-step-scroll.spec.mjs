@@ -28,7 +28,7 @@ async function submitProfile(page) {
   await page.goto('/practice/');
   await expect(page.locator('[data-profile-form]')).toBeVisible();
   await page.getByRole('textbox', { name: /^Name\b/i }).fill('TEST Founder');
-  await page.getByRole('textbox', { name: /^Work email\b/i }).fill('test-founder@example.com');
+  await page.getByRole('textbox', { name: /^Email\b/i }).fill('test-founder@example.com');
   await page.getByLabel(/Company or project/i).fill('TEST Co');
   // Playwright's own scroll to the button is animated by the page's smooth scrolling and was still running when the
   // click landed (CI 23 Dec 2026: the heading ended 166px above the fold once). Park the button in view first so the
@@ -75,7 +75,7 @@ async function profileFieldsClear(page) {
   await page.goto('/practice/');
   await expect(page.locator('[data-profile-form]')).toBeVisible();
   fails.push(...(await dockLabelCheck(page, { name: 'profile-top' })).fails);
-  for (const field of ['Name', 'Work email', 'Company or project']) {
+  for (const field of ['Name', 'Email', 'Company or project']) {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.waitForTimeout(300);
     await page.locator('[data-profile-form]').getByLabel(new RegExp(`^${field}\\b`, 'i')).focus();
