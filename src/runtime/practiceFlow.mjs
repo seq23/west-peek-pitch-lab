@@ -23,6 +23,7 @@ import { syncProfileCapture, flushPendingProfileLead, describeCaptureStatus, dro
 import { NETWORK_OPT_IN_FIELD, NETWORK_OPT_IN_VALUE } from './networkOptIn.mjs';
 import { prepareLeadSession } from './leadSession.mjs';
 import { profileFormHtml } from './profileFormMarkup.mjs';
+import { revealCurrentStep } from './stepScroll.mjs';
 function loadAnswers() { return loadJson(STORAGE_ANSWERS_KEY, {}); }
 function saveAnswers(answers) { saveJson(STORAGE_ANSWERS_KEY, answers); }
 function loadProfile() { return loadJson(STORAGE_PROFILE_KEY, {}); }
@@ -130,9 +131,11 @@ function renderProfileForm(root, onComplete) {
       // Unticked: practice goes on and nothing is sent. A lead queued from an earlier tick is dropped too.
       dropQueuedProfileLead();
       showProfileSyncStatus('synced', NOT_ON_NETWORK_SENTENCE);
+      revealCurrentStep(); // after the status line is in, so nothing above the new heading moves again
       return;
     }
     showProfileSyncStatus('saving', 'Adding you to the West Peek founder network…');
+    revealCurrentStep(); // after the status line is in, so nothing above the new heading moves again
     syncProfileCapture(profile).then((status) => showProfileSyncStatus(status.ok ? 'synced' : (status.rejected ? 'rejected' : 'pending'), describeCaptureStatus(status)));
   });
 }
@@ -159,17 +162,17 @@ function hydrateDeckContext(onContinue) {
   setPracticePhase('deck');
   updateScooter(SCOOTER_COMPANION_STATES.deck_context_optional, 'A deck is optional background. Add one, or continue without it.');
   const deck = loadJson(STORAGE_DECK_CONTEXT_KEY, null);
-  const continueIntoPractice = () => {
+  const continueIntoPractice = (scroll = false) => {
     root.hidden = true;
     setPracticePhase('questions');
-    onContinue();
+    onContinue({ scroll });
   };
   if (deck && Object.prototype.hasOwnProperty.call(deck, 'deck_provided')) {
-    continueIntoPractice();
+    continueIntoPractice(false);
     return;
   }
   root.innerHTML = `<section class="deck-context-panel boundary-card" aria-labelledby="deck-context-title"><p class="eyebrow">Optional context</p><h2 id="deck-context-title">Have a deck handy?</h2><p>Add it as background context, or continue without one. This is not a deck review, and a deck is never required to use Pitch Lab.</p><div class="deck-choice-actions"><button type="button" class="button primary" data-no-deck>Continue without a deck</button><label class="button secondary file-button">Add deck<input type="file" data-deck-file accept=".txt,.md,.pdf,.ppt,.pptx" hidden /></label></div><p class="phase-note" data-deck-status>${escapeHtml(DISCLOSURE_COPY.deckUpload)}</p></section>`;
-  root.querySelector('[data-no-deck]')?.addEventListener('click', () => { saveJson(STORAGE_DECK_CONTEXT_KEY, { deck_provided: false, deck_context_used: false }); continueIntoPractice(); });
+  root.querySelector('[data-no-deck]')?.addEventListener('click', () => { saveJson(STORAGE_DECK_CONTEXT_KEY, { deck_provided: false, deck_context_used: false }); continueIntoPractice(true); });
   root.querySelector('[data-deck-file]')?.addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -178,11 +181,11 @@ function hydrateDeckContext(onContinue) {
       try { summary = (await file.text()).slice(0, 2000); } catch { summary = ''; }
     }
     saveJson(STORAGE_DECK_CONTEXT_KEY, { deck_provided: true, deck_context_used: Boolean(summary), filename: file.name, summary, parsed_at: new Date().toISOString(), deck_included_with_consent: false });
-    continueIntoPractice();
+    continueIntoPractice(true);
   });
 }
 
-function renderStep(root, state) {
+function renderStep(root, state, { scroll = false } = {}) {
   root.hidden = false;
   const question = PITCH_QUESTIONS[state.index];
   const answer = state.answers[question.id] || '';
@@ -195,9 +198,10 @@ function renderStep(root, state) {
   root.innerHTML = `<section class="practice-flow coaching-thread" aria-labelledby="practice-step-title" data-answer-readiness="${readiness.state}"><div class="progress-row"><span>${escapeHtml(questionCounterLabel(state.index))}</span><progress max="${PITCH_QUESTIONS.length}" value="${state.index + 1}"></progress></div>${isMidpoint ? '<div class="chat-message ai-message" data-midpoint-checkin><strong>AI Scooter</strong><p>I’m hearing the shape of it. Now sharpen the pain and proof.</p></div>' : ''}<div class="chat-message ai-message"><strong>AI Scooter</strong><h2 id="practice-step-title" data-scooter-step="${escapeHtml(questionCounterLabel(state.index))}: answer in a sentence or two. Rough is fine.">${escapeHtml(question.label)}</h2><p>${escapeHtml(prompt)}</p>${question.required === false ? '<span class="session-pill">Optional context</span>' : ''}</div><form data-practice-form novalidate><label class="sr-only" for="answer">Your answer</label><textarea id="answer" name="answer" rows="7" minlength="${question.minLength}" maxlength="${question.maxLength}" placeholder="Give Scooter the rough version. You can make it polished later.">${escapeHtml(answer)}</textarea><div class="answer-meta"><span data-readiness-copy>${escapeHtml(readiness.copy)}</span><span><span data-count>${normalizeAnswer(answer).length}</span> / ${question.maxLength}</span></div>${renderQuestionHelp(question)}<p class="field-error" data-error hidden></p><div class="actions question-actions"><button type="button" class="button secondary" data-back ${state.index === 0 ? 'disabled' : ''}>Back</button><button type="submit" class="button primary" data-next-question>${state.index === PITCH_QUESTIONS.length - 1 ? 'Create my Founder Story Card' : (question.required === false ? 'Skip or finish' : 'Continue')}</button></div></form><p class="answer-privacy">Saved in this browser while you practice. Nothing is shared unless you explicitly submit the finished card.</p></section>`;
   const textarea = root.querySelector('textarea'); const count = root.querySelector('[data-count]'); const error = root.querySelector('[data-error]');
   textarea.focus({ preventScroll: true });
+  if (scroll) revealCurrentStep();
   textarea.addEventListener('input', () => { const normalizedLength = normalizeAnswer(textarea.value).length; count.textContent = String(normalizedLength); error.hidden = true; state.answers[question.id] = textarea.value; saveAnswers(state.answers); updateStoryPreview(state.answers); const readiness = answerReadiness(question, textarea.value, { isLast }); const section = root.querySelector('.practice-flow'); const readinessCopy = root.querySelector('[data-readiness-copy]'); if (section) section.dataset.answerReadiness = readiness.state; if (readinessCopy) readinessCopy.textContent = readiness.copy; });
-  root.querySelector('[data-back]')?.addEventListener('click', () => { if (state.index > 0) { state.index -= 1; renderStep(root, state); } });
-  root.querySelector('[data-practice-form]').addEventListener('submit', (event) => { event.preventDefault(); const result = validateAnswer(question, textarea.value); if (!result.ok) { error.textContent = result.message; error.hidden = false; return; } state.answers[question.id] = normalizeAnswer(textarea.value); saveAnswers(state.answers); updateStoryPreview(state.answers); if (state.index < PITCH_QUESTIONS.length - 1) { state.index += 1; renderStep(root, state); return; } renderComplete(root, state.answers); });
+  root.querySelector('[data-back]')?.addEventListener('click', () => { if (state.index > 0) { state.index -= 1; renderStep(root, state, { scroll: true }); } });
+  root.querySelector('[data-practice-form]').addEventListener('submit', (event) => { event.preventDefault(); const result = validateAnswer(question, textarea.value); if (!result.ok) { error.textContent = result.message; error.hidden = false; return; } state.answers[question.id] = normalizeAnswer(textarea.value); saveAnswers(state.answers); updateStoryPreview(state.answers); if (state.index < PITCH_QUESTIONS.length - 1) { state.index += 1; renderStep(root, state, { scroll: true }); return; } renderComplete(root, state.answers); revealCurrentStep(); });
 }
 
 function renderComplete(root, answers) {
@@ -206,7 +210,7 @@ function renderComplete(root, answers) {
   updateScooter(SCOOTER_COMPANION_STATES.story_text_ready, 'Your Founder Story Card draft is ready. Review it, sharpen it, and practice it out loud before sharing.');
   root.innerHTML = `<section class="practice-flow complete" aria-labelledby="practice-complete-title"><p class="eyebrow">Practice complete</p><h2 id="practice-complete-title" data-scooter-step="Your Founder Story Card is ready. Read it first.">Your Founder Story Card is ready to review.</h2><p>${escapeHtml(card.notice)}</p><div class="actions"><button type="button" class="button secondary" data-edit>Edit answers</button><a class="button primary" href="/story-card">Review my Founder Story Card</a></div><p class="answer-privacy">Sharing remains separate and consent-gated. You can copy the card and leave without sending anything to West Peek.</p></section>`;
   if (!validation.ok) root.querySelector('p').textContent = 'Some required answers still need more detail.';
-  root.querySelector('[data-edit]')?.addEventListener('click', () => renderStep(root, { index: 0, answers }));
+  root.querySelector('[data-edit]')?.addEventListener('click', () => renderStep(root, { index: 0, answers }, { scroll: true }));
 }
 
 export function hydratePracticeFlow() {
@@ -215,7 +219,7 @@ export function hydratePracticeFlow() {
   if (!root || !gate) return;
   const answers = loadAnswers();
   updateStoryPreview(answers);
-  const beginQuestions = () => renderStep(root, { index: 0, answers });
+  const beginQuestions = (opts) => renderStep(root, { index: 0, answers }, opts);
   renderProfileGate(gate, () => hydrateDeckContext(beginQuestions));
   flushPendingProfileLead().then((status) => { if (status) showProfileSyncStatus(status.ok ? 'synced' : (status.rejected ? 'rejected' : 'pending'), describeCaptureStatus(status)); }).catch(() => { /* stays queued for the next visit */ });
 }
