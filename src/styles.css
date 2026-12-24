@@ -249,7 +249,8 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 /* The minimized tile hides the "AI Scooter" bar, so the tile itself says AI (disclosure stays on screen; top centre, clear of the four corner buttons). */
 .call-ai-badge { display: none; position: absolute; z-index: 3; top: 8px; left: 50%; transform: translateX(-50%); padding: 1px 5px; border-radius: 6px; background: rgba(11,10,9,0.72); box-shadow: 0 0 0 1px rgba(255,255,255,0.3); color: #fff; font-size: 0.62rem; font-weight: 700; line-height: 1.3; letter-spacing: 0.04em; pointer-events: none; }
 .scooter-stage-session.is-minimized .call-ai-badge { display: block; }
-@media (max-width: 720px) { .scooter-stage-session:not(.is-open) .call-ai-badge { display: block; } }
+@media (max-width: 720px) { .scooter-stage-session:not(.is-open) .call-ai-badge { display: block; } .scooter-stage-session .call-ai-badge { top: 50%; transform: translate(-50%, -50%); } }
+/* Phones: the 96px tile leaves no room between the top two buttons, so the AI mark sits in the clear band between the top and bottom pairs. */
 .pip-btn { position: absolute; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; border: 0; background: transparent; color: #fff; font-size: 0.8rem; line-height: 1; cursor: pointer; pointer-events: auto; }
 .pip-btn::before { content: ""; position: absolute; width: 28px; height: 28px; border-radius: 50%; background: rgba(11,10,9,0.62); box-shadow: 0 0 0 1px rgba(255,255,255,0.3); }
 .pip-btn > span { position: relative; }
