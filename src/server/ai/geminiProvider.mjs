@@ -17,7 +17,7 @@ function extractJsonText(text) {
 
 export async function callGeminiStoryCard({ env, answers, fetchImpl = fetch }) {
   const apiKey = getEnv(env, 'GEMINI_API_KEY');
-  const model = getEnv(env, 'GEMINI_MODEL', 'gemini-2.5-flash');
+  const model = getEnv(env, 'GEMINI_MODEL', 'gemini-3.5-flash');
   const baseUrl = getEnv(env, 'GEMINI_API_BASE_URL', 'https://generativelanguage.googleapis.com');
   const timeoutMs = Number(getEnv(env, 'LLM_TIMEOUT_MS', '30000')) || 30000;
 

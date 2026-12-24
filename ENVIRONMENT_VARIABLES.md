@@ -43,7 +43,7 @@ docs/COST_AND_PROVIDER_PLAN.md
 | `PUBLIC_APP_URL` | phase2 | public_config | plain_var | allowed | `http://localhost:5173` |
 | `LLM_PROVIDER` | phase4 | server_config | plain_var | forbidden | `gemini` |
 | `GEMINI_API_KEY` | phase4 | server_secret | secret | forbidden | `REPLACE_WITH_LOCAL_GEMINI_API_KEY` |
-| `GEMINI_MODEL` | phase4 | server_config | plain_var | forbidden | `gemini-2.5-flash` |
+| `GEMINI_MODEL` | phase4 | server_config | plain_var | forbidden | `gemini-3.5-flash` |
 | `GEMINI_API_BASE_URL` | phase4 | server_config | plain_var | forbidden | `https://generativelanguage.googleapis.com` |
 | `OPENAI_API_KEY` | phase4 | server_secret | secret | forbidden | `DISABLED_UNLESS_OPENAI_FALLBACK_CONFIGURED` |
 | `OPENAI_MODEL` | phase4 | server_config | plain_var | forbidden | `gpt-4.1-mini` |
