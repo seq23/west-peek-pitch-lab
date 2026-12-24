@@ -72,6 +72,8 @@ export async function dockLabelCheck(page, { name, selector = '.scooter-stage-se
     const labels = [...pill.querySelectorAll('span')].filter((s) => !s.classList.contains('presence-dot') && !s.classList.contains('presence-state') && !s.hasAttribute('data-scooter-companion-status'));
     return {
       found: true,
+      tile: dock.classList.contains('is-minimized'),
+      photoName: visual.querySelector('.call-photo')?.alt || '',
       labels: labels.map((s) => {
         const r = s.getBoundingClientRect(); const cs = getComputedStyle(s);
         const range = document.createRange(); range.selectNodeContents(s);
@@ -82,7 +84,10 @@ export async function dockLabelCheck(page, { name, selector = '.scooter-stage-se
   }, selector);
   const fails = [];
   if (!m.found) fails.push(`${LABEL_CLIPPED} ${name}: the dock label was not found`);
-  else {
+  // The minimized tile is his face and the controls only (her ruling), so it carries no visible name: its photo names him.
+  else if (m.tile) {
+    if (!/AI Scooter/.test(m.photoName)) fails.push(`${LABEL_CLIPPED} ${name}: the minimized tile's photo does not name AI Scooter`);
+  } else {
     if (!m.labels.some((l) => l.shown)) fails.push(`${LABEL_CLIPPED} ${name}: no dock label is showing`);
     for (const l of m.labels.filter((x) => x.shown)) {
       if (l.right > l.visualRight + 0.5 || l.right > l.pillRight + 0.5 || l.overflows) fails.push(`${LABEL_CLIPPED} ${name}: "${l.text}" runs past its panel (right ${l.right}px, panel ${Math.min(l.visualRight, l.pillRight)}px)`);

@@ -49,7 +49,7 @@ function serveBytes(route, bytes, type) {
   return route.fulfill({ status: 206, headers: { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${bytes.length}` }, body: bytes.subarray(start, end + 1) });
 }
 
-async function stubProviders(context, loops) {
+async function stubProviders(context, loops, clips = 'on') {
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     const json = (status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -57,7 +57,7 @@ async function stubProviders(context, loops) {
       if (loops === 'off') return route.fulfill({ status: 404, contentType: 'text/plain', body: 'no loop' });
       return url.pathname.endsWith('.jpg') ? serveBytes(route, POSTER, 'image/jpeg') : url.pathname.endsWith('.mp4') ? serveBytes(route, LOOP_MP4, 'video/mp4') : serveBytes(route, LOOP_WEBM, 'video/webm');
     }
-    if (url.pathname === '/api/call/moment/welcome') return json(200, { route: 'recorded', clipUrl: CLIP_PATH, tag: 'welcome' });
+    if (url.pathname === '/api/call/moment/welcome') return json(200, clips === 'on' ? { route: 'recorded', clipUrl: CLIP_PATH, tag: 'welcome' } : { route: 'none' });
     if (url.pathname === CLIP_PATH) return serveBytes(route, LOOP_WEBM, 'video/webm');
     if (url.hostname === 'challenges.cloudflare.com') return route.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.turnstile={render(){return "w"},getResponse(){return "t"},reset(){}};' });
     if (url.pathname === '/api/session') return json(200, { sessionToken: 'TEST-session', turnstileSiteKey: '' });
@@ -183,19 +183,25 @@ for (const browserName of BROWSERS) {
         } finally { await browser.close(); }
       });
     }
-
-    test(`scooter PiP greet: ${browserName} ${vp.name}px`, async ({ playwright }) => {
+  }
+  // The text-mode runs are what ships while the clips are on hold, so they cover phone, tablet and desktop.
+  const greetRuns = [
+    ...VIEWPORTS.map((vp) => ({ vp, textMode: false })),
+    ...[VIEWPORTS[1], { name: '820', width: 820, height: 1180, touch: true }, VIEWPORTS[2]].map((vp) => ({ vp, textMode: true }))
+  ];
+  for (const { vp, textMode } of greetRuns) {
+    test(`scooter PiP greet${textMode ? ' (text mode)' : ''}: ${browserName} ${vp.name}px`, async ({ playwright }) => {
       test.setTimeout(120_000);
       const browser = await playwright[browserName].launch();
       const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, hasTouch: vp.touch, isMobile: vp.touch && browserName === 'chromium', reducedMotion: 'no-preference' });
       const problems = [];
       try {
-        await stubProviders(context, 'on');
+        await stubProviders(context, textMode ? 'off' : 'on', textMode ? 'off' : 'on');
         const page = await context.newPage(); page.setDefaultTimeout(20_000);
         const origin = new URL(BASE).origin;
-        page.on('console', (m) => { if (m.type() === 'error') problems.push(`WALK_ERROR console: ${m.text().slice(0, 160)}`); });
+        page.on('console', (m) => { if (m.type() === 'error' && !(textMode && /status of 404/.test(m.text()))) problems.push(`WALK_ERROR console: ${m.text().slice(0, 160)}`); });
         page.on('pageerror', (e) => problems.push(`WALK_ERROR pageerror: ${String(e.message).slice(0, 160)}`));
-        page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(origin)) problems.push(`WALK_ERROR ${r.status()} ${new URL(r.url()).pathname}`); });
+        page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(origin) && !(textMode && r.url().includes('/api/avatar/loop/'))) problems.push(`WALK_ERROR ${r.status()} ${new URL(r.url()).pathname}`); });
         const fails = [];
 
         // Step 1 is the profile gate (no profile saved): Greet plays the welcome and says the step-1 line.
@@ -205,8 +211,19 @@ for (const browserName of BROWSERS) {
         await page.waitForSelector('[data-scooter-stage].is-minimized .scooter-stage-visual'); // the section itself is 0 px high when minimized, so wait on the tile
         const line1 = await page.evaluate(() => document.querySelector('[data-scooter-step]')?.getAttribute('data-scooter-step') || '');
         if (!/^Step 1/.test(line1)) fails.push(`GREET the first heading's line is "${line1}"`);
+        await page.evaluate(() => { const w = document.querySelector('[data-call-window]'); window.__states = [w.dataset.callState || '']; new MutationObserver(() => window.__states.push(w.dataset.callState || '')).observe(w, { attributes: true, attributeFilter: ['data-call-state'] }); });
         await page.click('.scooter-stage-session.is-minimized [data-pip="greet"]');
-        await expect.poll(() => page.evaluate(() => document.querySelector('[data-call-window]').dataset.callState || ''), { message: 'GREET welcome moment is speaking', timeout: 8000 }).toMatch(/speaking/).catch((e) => fails.push(String(e.message).split('\n')[0].slice(0, 200)));
+        if (textMode) {
+          // No clip and no loop files: he answers in writing in the call screen, over his photo, and never speaks.
+          await expect.poll(() => page.evaluate(() => document.querySelector('[data-pip-bubble-text]')?.textContent || ''), { message: 'GREET text reply' }).toContain(line1).catch(() => fails.push('GREET text mode: no written reply'));
+          await page.waitForTimeout(1500);
+          const call = await page.evaluate(() => { const w = document.querySelector('[data-call-window]'); const l = w.querySelector('[data-call-listen]'); const p = w.querySelector('.call-photo'); return { states: window.__states, listenShown: !!l && getComputedStyle(l).display !== 'none' && l.getBoundingClientRect().height > 0, photo: !!p && p.complete && p.naturalWidth > 0 && p.getBoundingClientRect().height > 0 }; });
+          if (call.states.includes('speaking')) fails.push(`GREET text mode: he "spoke" with no clip (${JSON.stringify(call.states)})`);
+          if (call.listenShown) fails.push('GREET text mode: an empty video box is on screen');
+          if (!call.photo) fails.push('GREET text mode: his photo does not show');
+        } else {
+          await expect.poll(() => page.evaluate(() => document.querySelector('[data-call-window]').dataset.callState || ''), { message: 'GREET welcome moment is speaking', timeout: 8000 }).toMatch(/speaking/).catch((e) => fails.push(String(e.message).split('\n')[0].slice(0, 200)));
+        }
         const said = await page.evaluate(() => document.querySelector('[data-pip-bubble-text]')?.textContent || '');
         if (!said.includes(line1)) fails.push(`GREET bubble says "${said.slice(0, 120)}", wanted the step-1 line`);
         if (!(await page.evaluate(() => !document.querySelector('[data-pip-bubble]').hidden))) fails.push('GREET the bubble is not showing');

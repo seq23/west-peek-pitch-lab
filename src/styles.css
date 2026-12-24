@@ -223,10 +223,7 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 .scooter-stage-session.is-minimized .scooter-stage-visual { position: fixed; z-index: 60; top: var(--pip-t); right: var(--pip-r); bottom: var(--pip-b); left: var(--pip-l); width: var(--pip); height: var(--pip); min-height: 0; padding: 0; gap: 0; overflow: hidden; border: 1px solid rgba(255,255,255,0.28); border-radius: 14px; box-shadow: 0 8px 26px rgba(0,0,0,0.45); transform: translate(var(--pip-dx), var(--pip-dy)); touch-action: none; cursor: grab; }
 .scooter-stage-session.is-minimized .call-window { flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; max-width: none; margin: 0; aspect-ratio: auto; border-radius: 0; }
 .scooter-stage-session.is-minimized .call-window > .call-photo, .scooter-stage-session.is-minimized .call-video { object-position: center 22%; }
-/* Name tag on the tile, like a video call: the name stays whole on one line; the status text stays for screen readers only. */
-.scooter-stage-session.is-minimized .scooter-stage-presence { position: absolute; z-index: 1; left: 0.3rem; right: 0.3rem; bottom: 0.3rem; display: flex; gap: 0; padding: 0.12rem 0.4rem; border-radius: 8px; background: rgba(0,0,0,0.62); font-size: 0.7rem; pointer-events: none; }
-.scooter-stage-session.is-minimized .presence-dot, .scooter-stage-session.is-minimized .presence-kind { display: none; }
-.scooter-stage-session.is-minimized .presence-state { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+.scooter-stage-session.is-minimized .scooter-stage-presence { display: none; }
 .scooter-stage-session.is-minimized .call-hear:not([hidden]) { top: 0; right: 0; bottom: 0; left: 0; min-height: 0; border-radius: 0; padding: 0 0.4rem; font-size: 0.78rem; }
 .scooter-stage-session.is-minimized:has(.call-hear:not([hidden])) .pip-controls { display: none; }
 .scooter-stage-session.is-minimized .pip-controls { display: block; }
@@ -239,9 +236,7 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
   .scooter-stage-session:not(.is-open) .scooter-stage-visual { position: fixed; z-index: 60; top: var(--pip-t); right: var(--pip-r); bottom: var(--pip-b); left: var(--pip-l); width: var(--pip); height: var(--pip); min-height: 0; padding: 0; gap: 0; overflow: hidden; border: 1px solid rgba(255,255,255,0.28); border-radius: 14px; box-shadow: 0 8px 26px rgba(0,0,0,0.45); transform: translate(var(--pip-dx), var(--pip-dy)); touch-action: none; cursor: grab; }
   .scooter-stage-session:not(.is-open) .call-window { flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; max-width: none; margin: 0; aspect-ratio: auto; border-radius: 0; }
   .scooter-stage-session:not(.is-open) .call-window > .call-photo, .scooter-stage-session:not(.is-open) .call-video { object-position: center 22%; }
-  .scooter-stage-session:not(.is-open) .scooter-stage-presence { position: absolute; z-index: 1; left: 0.3rem; right: 0.3rem; bottom: 0.3rem; display: flex; gap: 0; padding: 0.12rem 0.4rem; border-radius: 8px; background: rgba(0,0,0,0.62); font-size: 0.7rem; pointer-events: none; }
-  .scooter-stage-session:not(.is-open) .presence-dot, .scooter-stage-session:not(.is-open) .presence-kind { display: none; }
-  .scooter-stage-session:not(.is-open) .presence-state { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+  .scooter-stage-session:not(.is-open) .scooter-stage-presence { display: none; }
   .scooter-stage-session:not(.is-open) .call-hear:not([hidden]) { top: 0; right: 0; bottom: 0; left: 0; min-height: 0; border-radius: 0; padding: 0 0.4rem; font-size: 0.78rem; }
   .scooter-stage-session:not(.is-open):has(.call-hear:not([hidden])) .pip-controls { display: none; }
   .scooter-stage-session:not(.is-open) .pip-controls { display: block; }

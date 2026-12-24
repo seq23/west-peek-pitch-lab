@@ -51,7 +51,8 @@ const storyCard = {
 const critique = { whatIsClear: 'The customer.', whatIsConfusing: 'The edge.', whatSoundsGeneric: 'The pitch.', needsStrongerProof: 'One traction number.', likelyObjection: 'Why you?', betterStoryAngle: 'Lead with the edge.', suggestedNextQuestion: 'What have you shipped?' };
 
 // The call window's loops and clip are 2 s synthetic VP8 video made by ffmpeg (a missing ffmpeg stops the run
-// loudly). Mocked: the real loops are made once by .github/workflows/avatar-loops.yml and live in R2.
+// loudly). Mocked here. The real loops come from .github/workflows/avatar-loops.yml (manual, on hold) into R2;
+// until then the text-mode runs below are what a visitor sees.
 const MEDIA_DIR = path.join(OUT, 'stub-media');
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
 // loop.* are silent loops (webm and mp4); clip.webm is the recorded goodbye with a 220 Hz tone so the speaking ring has sound.
@@ -234,14 +235,15 @@ fs.mkdirSync(path.join(OUT, 'reports'), { recursive: true });
 for (const browserName of BROWSERS) {
   for (const vp of VIEWPORTS) {
     for (const scheme of SCHEMES) {
-      for (const variant of ['ok', 'off', 'noloops']) {
+      for (const variant of ['ok', 'off', 'noloops', 'text']) {
         // The failure cases need only the two phone widths; the others add time and no new claim.
         // 'off' = no clip can be served: video call or text, so it must end as text. 'noloops' = the loop files are not in R2 yet: the photo shows, his clips still play over it.
-        if (variant !== 'ok' && !['390', '320'].includes(vp.name)) continue;
-        if (variant === 'noloops' && scheme !== 'light') continue;
-        const video = variant === 'off' ? 'off' : 'ok';
-        const loops = variant === 'noloops' ? 'off' : 'on';
-        const label = `${browserName} ${vp.name}px ${scheme} ${variant === 'ok' ? 'clips-ok' : variant === 'off' ? 'clips-off' : 'noloops'}`;
+        // 'text' = what ships while the clips are on hold: no clips and no loop files, so he answers in text in the call screen. Phone, tablet, desktop.
+        if (variant === 'text' ? !['390', '820', '1440'].includes(vp.name) : variant !== 'ok' && !['390', '320'].includes(vp.name)) continue;
+        if ((variant === 'noloops' || variant === 'text') && scheme !== 'light') continue;
+        const video = variant === 'off' || variant === 'text' ? 'off' : 'ok';
+        const loops = variant === 'noloops' || variant === 'text' ? 'off' : 'on';
+        const label = `${browserName} ${vp.name}px ${scheme} ${{ ok: 'clips-ok', off: 'clips-off', noloops: 'noloops', text: 'text-mode' }[variant]}`;
         test(`talking Scooter walk: ${label}`, async ({ playwright }) => {
           test.setTimeout(150_000);
           const browser = await playwright[browserName].launch();
@@ -270,21 +272,28 @@ for (const browserName of BROWSERS) {
           const film = (step) => path.join(OUT, 'film', `story-card-${vp.name}-${scheme}-${browserName}-${variant}-${step}.png`);
           const shoot = async (step) => { await page.screenshot({ path: film(step) }); };
           const steps = [];
-          const callOn = loops === 'on';
+          const callOn = loops === 'on' || video === 'off';
+          // No loop files: no empty video box. The LISTEN video is hidden and his photo is really drawn.
+          const photoOnly = async (where) => {
+            const win = await page.evaluate(() => { const r = document.querySelector('[data-call-window]'); const l = r && r.querySelector('[data-call-listen]'); const p = document.querySelector('.call-photo'); return { has: !!r, loops: r ? r.dataset.callLoops : '', listenShown: !!l && getComputedStyle(l).display !== 'none' && l.getBoundingClientRect().height > 0, photo: !!p && p.complete && p.naturalWidth > 0 && p.getBoundingClientRect().height > 0 }; });
+            if (win.has && win.listenShown) problems.push(`CALL_WINDOW ${where}: an empty LISTEN video box is on screen when the loop files are missing (loops=${win.loops})`);
+            if (!win.photo) problems.push(`CALL_WINDOW ${where}: no photo of Scooter shows when the loop files are missing`);
+          };
           try {
             if (callOn) {
               // 1. Welcome: the lobby. He is on the call from the first second, then says hello (video moment 1 of 3).
               await page.goto(`${BASE}/`, { waitUntil: 'load' });
               await page.waitForSelector('[data-call-window]');
               await frameChecks(page, problems, 'the lobby', { scroll: true });
-              await page.waitForFunction(() => window.__call.samples > 3, null, { timeout: 20_000 }).catch(() => problems.push('CALL_WINDOW lobby: the LISTEN loop never played'));
+              if (loops === 'on') await page.waitForFunction(() => window.__call.samples > 3, null, { timeout: 20_000 }).catch(() => problems.push('CALL_WINDOW lobby: the LISTEN loop never played'));
+              else await photoOnly('lobby');
               const welcome = video === 'ok' ? await walkMoment(page, problems, 'welcome', { clips: [clipPath('welcome')], touch: vp.touch, ring: browserName !== 'webkit' }) : null;
               if (video === 'off') { await page.waitForTimeout(2500); const lobby = await page.evaluate(() => window.__call.states); if (lobby.some((s) => s.startsWith('speaking:'))) problems.push('CALL_WINDOW lobby: he spoke although no clip exists (' + JSON.stringify(lobby) + ')'); }
               await shoot('00a-welcome-done');
               if (video === 'ok' && welcome && !welcome.listenMoved && !webkit320) problems.push(`CALL_WINDOW lobby: the LISTEN loop is not advancing (times ${[...new Set(welcome.listenTimes)].slice(0, 4).join(',')} of ${welcome.listenTimes.length} samples; ${await page.evaluate(() => { const l = document.querySelector('[data-call-listen]'); return l ? `paused=${l.paused} ready=${l.readyState} t=${l.currentTime.toFixed(2)} dur=${l.duration} src=${(l.currentSrc || '').slice(-30)} rect=${Math.round(l.getBoundingClientRect().width)}x${Math.round(l.getBoundingClientRect().height)}` : 'no loop element'; })})`);
               if (!((await page.locator('[data-scooter-companion-script]').first().innerText()).trim().length > 20)) problems.push('CALL_WINDOW lobby: no written welcome (chat text) on the page');
               const cls = await page.evaluate(() => window.__cls); if (cls > 0.125) problems.push(`SCROLL_JUMP lobby layout shift ${cls.toFixed(3)} is above 0.125 (${(await page.evaluate(() => (window.__shifts || []).slice(0, 4).join(' | ')))})`);
-              steps.push({ step: 'welcome video played, then LISTEN loop', proof: 'real <video> elements, mocked loop/clip bytes' });
+              steps.push(video === 'ok' ? { step: 'welcome video played, then LISTEN loop', proof: 'real <video> elements, mocked loop/clip bytes' } : { step: 'written welcome in the call screen, he never speaks', proof: 'mocked: no welcome clip' });
             }
             await page.goto(`${BASE}/story-card/`, { waitUntil: 'load' });
             await page.waitForSelector('[data-generate-ai-card]');
@@ -314,9 +323,7 @@ for (const browserName of BROWSERS) {
               } else {
                 // No loop files in R2: no empty video box. The photo shows, the LISTEN video is hidden, his clips still play over it.
                 await page.waitForFunction((n) => document.querySelectorAll('[data-clip-captions] li').length >= n, lines.length, { timeout: 30_000 }).catch(() => problems.push('CALL_WINDOW noloops: his clips did not play over the photo'));
-                const win = await page.evaluate(() => { const r = document.querySelector('[data-call-window]'); const l = r && r.querySelector('[data-call-listen]'); return { has: !!r, loops: r ? r.dataset.callLoops : '', listenShown: !!l && getComputedStyle(l).display !== 'none' && l.getBoundingClientRect().height > 0, photo: !!document.querySelector('.call-photo') }; });
-                if (win.has && win.listenShown) problems.push('CALL_WINDOW noloops: an empty LISTEN video box is on screen when the loop files are missing (loops=' + win.loops + ')');
-                if (!win.photo) problems.push('CALL_WINDOW noloops: no photo of Scooter shows when the loop files are missing');
+                await photoOnly('noloops verdict');
                 await shoot('03-noloops-verdict');
               }
               if (!(await page.locator('[data-final-scooter-summary]').isVisible())) problems.push('CALL_WINDOW verdict: the written summary (chat text) is not on the page');
@@ -335,6 +342,7 @@ for (const browserName of BROWSERS) {
               steps.push({ step: 'no clip: the plain note shows, written feedback stays, no captions', proof: 'mocked 503 from the render route' });
               await shoot('03-text-only');
               await frameChecks(page, problems, 'the verdict with no clips', { scroll: true });
+              if (loops === 'off') await photoOnly('verdict');
               const states = await page.evaluate(() => window.__call.states);
               if (states.some((s) => s.startsWith('speaking:'))) problems.push(`CALL_WINDOW verdict: he "spoke" although no clip exists (${JSON.stringify(states)})`);
               if (!/^listening/.test(states[states.length - 1] || 'listening')) problems.push(`CALL_WINDOW verdict: stuck mid-moment with no clips (${JSON.stringify(states)})`);
@@ -354,7 +362,8 @@ for (const browserName of BROWSERS) {
               await page.goto(`${BASE}/share/`, { waitUntil: 'load' });
               await page.waitForSelector('[data-call-window]');
               await frameChecks(page, problems, 'the share step', { scroll: true });
-              await page.waitForFunction(() => window.__call.samples > 3, null, { timeout: 20_000 }).catch(() => problems.push('CALL_WINDOW share: the LISTEN loop never played'));
+              if (loops === 'on') await page.waitForFunction(() => window.__call.samples > 3, null, { timeout: 20_000 }).catch(() => problems.push('CALL_WINDOW share: the LISTEN loop never played'));
+              else await photoOnly('share');
               const goodbye = video === 'ok' ? await walkMoment(page, problems, 'goodbye', { clips: [CLIP_PATH], touch: vp.touch, ring: browserName !== 'webkit' }) : await page.waitForTimeout(2500).then(async () => { const s = await page.evaluate(() => window.__call.states); if (s.some((x) => x.startsWith('speaking:'))) problems.push('CALL_WINDOW share: he spoke although no clip exists'); return null; }) // WebKit's headless build feeds the analyser nothing from a <video> clip; the welcome and verdict rings are still checked there;
               await shoot('05-goodbye-done');
               if (goodbye && !goodbye.listenMoved && !webkit320) problems.push('CALL_WINDOW share: the LISTEN loop is not advancing');
@@ -362,7 +371,7 @@ for (const browserName of BROWSERS) {
               const last = await page.evaluate(() => ({ cls: window.__cls, shifts: (window.__shifts || []).slice(0, 4).join(' | '), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
               if (last.cls > 0.125) problems.push(`SCROLL_JUMP share layout shift ${last.cls.toFixed(3)} is above 0.125 (${last.shifts})`);
               if (last.overflow > 1) problems.push(`WALK_ERROR share page scrolls sideways by ${last.overflow}px`);
-              steps.push({ step: 'goodbye clip played, three moments, one call window', proof: 'real <video>, mocked clip bytes' });
+              steps.push(video === 'ok' ? { step: 'goodbye clip played, three moments, one call window', proof: 'real <video>, mocked clip bytes' } : { step: 'written goodbye in the call screen, he never speaks', proof: 'mocked: no goodbye clip' });
             }
             report.push({ label, ok: problems.length === 0, problems, cls: end.cls, steps, liveProven: ['page and client code', 'browser video playback and Web Audio ring'], mocked: ['/api/session', '/api/pitch/story-card', '/api/avatar/render', '/api/call/moment/*', video === 'ok' ? 'clip bytes (2 s test video)' : '503 on render, moments none'] });
           } catch (error) {

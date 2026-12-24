@@ -9,16 +9,11 @@ name: MuseTalk sample (internal, one-off)
 # tools/musetalk-sample/patch_musetalk.py replaces them with the DWPose landmark box and a plain ellipse
 # mask, and fails the run if any of those code paths is left. Every remaining weight is fetched at a pinned
 # Hugging Face revision and refused unless its sha256 matches tools/musetalk-sample/weights.json.
-# Weights live in actions/cache only; nothing is committed. Manual runs only (workflow_dispatch).
+# Weights live in actions/cache only; nothing is committed.
 
-# GitHub only lets workflow_dispatch run a workflow that already exists on the default branch (the first
-# dispatch of this file returned 404 "not found on the default branch"), so, like avatar-loops.yml, it also
-# runs when a PR changes these exact paths. Nothing else triggers it.
+# Manual runs only (workflow_dispatch): no pull request or push starts a video job (her hold, 23 Dec 2026).
+# GitHub offers the manual run only once this file is on the default branch.
 on:
-  pull_request:
-    paths:
-      - 'tools/musetalk-sample/**'
-      - '.github/workflows/musetalk-sample.yml'
   workflow_dispatch:
 
 permissions:

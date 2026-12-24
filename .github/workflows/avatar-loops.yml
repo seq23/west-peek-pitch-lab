@@ -5,12 +5,9 @@ name: Avatar loops (one-time generator)
 # paid API is called. Each job writes one candidate (mp4 + webm, both under 1.5 MB, a poster and a
 # contact sheet) as an artifact; a person looks at the sheets, picks one LISTEN and one TALK, and uploads
 # them to the pitch-lab-clips R2 bucket (see docs/AVATAR_PROVIDER_PLAN.md). It never runs on a schedule.
+# Manual runs only (workflow_dispatch): no pull request or push starts a video job (her hold, 23 Dec 2026).
 
 on:
-  pull_request:
-    paths:
-      - 'tools/avatar-loops/**'
-      - '.github/workflows/avatar-loops.yml'
   workflow_dispatch:
 
 permissions:
