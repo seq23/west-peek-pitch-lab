@@ -164,12 +164,13 @@ for (const browserName of BROWSERS) {
           const header = await page.evaluate(() => document.querySelector('.site-header')?.getBoundingClientRect().height || 0);
           const dest = toCorner === 'tl' ? { x: 24, y: header + 24 } : { x: vp.width - 24, y: vp.height - 24 };
           await page.mouse.move(from.left + from.width / 2, from.top + from.height / 2);
+          const hit = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 40)}` : 'nothing'; }, [from.left + from.width / 2, from.top + from.height / 2]);
           await page.mouse.down();
           await page.mouse.move((from.left + dest.x) / 2, (from.top + dest.y) / 2, { steps: 6 });
           await page.mouse.move(dest.x, dest.y, { steps: 6 });
           await page.mouse.up();
           const snapped = await page.evaluate((key) => ({ corner: document.querySelector('[data-scooter-stage]').dataset.corner, saved: JSON.parse(sessionStorage.getItem(key) || '{}').corner }), PIP_KEY);
-          if (snapped.corner !== toCorner) fails.push(`SNAP dragged to ${toCorner}, tile says ${snapped.corner}`);
+          if (snapped.corner !== toCorner) fails.push(`SNAP dragged to ${toCorner}, tile says ${snapped.corner} (pressed on ${hit}, tile was ${JSON.stringify(from)})`);
           if (snapped.saved !== toCorner) fails.push(`SNAP corner not remembered (sessionStorage says ${snapped.saved})`);
           await expect.poll(async () => {
             const r = await rectOf(page, tileSel); if (!r) return 'no tile';
@@ -219,12 +220,12 @@ for (const browserName of BROWSERS) {
         await page.waitForSelector('#practice-step-title');
         const q1 = await page.evaluate(() => document.querySelector('#practice-step-title').getAttribute('data-scooter-step'));
         await page.click('.scooter-stage-session [data-pip="greet"]:visible');
-        await expect.poll(() => page.evaluate(() => document.querySelector('[data-pip-bubble-text]').textContent), { message: 'GREET says the question 1 line' }).toContain(q1).catch((e) => fails.push(String(e.message).split('\n')[0].slice(0, 200)));
+        await expect.poll(() => page.evaluate(() => document.querySelector('[data-pip-bubble-text]').textContent), { message: 'GREET says the question 1 line' }).toContain(q1).catch(async (e) => fails.push(`${String(e.message).split('\n')[0].slice(0, 80)}: bubble said "${(await page.evaluate(() => document.querySelector('[data-pip-bubble-text]').textContent)).slice(0, 120)}" hidden=${await page.evaluate(() => document.querySelector('[data-pip-bubble]').hidden)}`));
         await page.fill('#answer', 'A guided pitch practice room for pre-seed founders who need a clearer story they can repeat in one breath.');
         await page.click('[data-next-question]');
         await page.waitForFunction((was) => document.querySelector('#practice-step-title')?.getAttribute('data-scooter-step') !== was, q1);
         const q2 = await page.evaluate(() => document.querySelector('#practice-step-title').getAttribute('data-scooter-step'));
-        await expect.poll(() => page.evaluate(() => document.querySelector('[data-pip-bubble-text]').textContent), { message: 'GREET says the next question line', timeout: 6000 }).toContain(q2).catch((e) => fails.push(String(e.message).split('\n')[0].slice(0, 200)));
+        await expect.poll(() => page.evaluate(() => document.querySelector('[data-pip-bubble-text]').textContent), { message: 'GREET says the next question line', timeout: 6000 }).toContain(q2).catch(async (e) => fails.push(`${String(e.message).split('\n')[0].slice(0, 80)}: bubble said "${(await page.evaluate(() => document.querySelector('[data-pip-bubble-text]').textContent)).slice(0, 120)}" hidden=${await page.evaluate(() => document.querySelector('[data-pip-bubble]').hidden)}`));
         if (q1 === q2) fails.push('GREET the next question has the same line as the first');
 
         expect(fails, fails.join('\n')).toEqual([]);

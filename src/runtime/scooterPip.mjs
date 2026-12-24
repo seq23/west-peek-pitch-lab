@@ -145,7 +145,7 @@ export function setupPip({ stage, phone, win, playMoment }) {
   // ---- drag, then snap to the nearest corner ----
   let start = null;
   visual.addEventListener('pointerdown', (event) => {
-    if (!isTile() || event.button > 0 || event.target.closest('.pip-btn, .call-hear')) return;
+    if (!isTile() || event.button > 0 || event.target.closest('.pip-btn')) return;
     const r = visual.getBoundingClientRect();
     start = { x: event.clientX, y: event.clientY, left: r.left, top: r.top, id: event.pointerId };
   });
