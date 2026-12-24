@@ -70,6 +70,13 @@ def patch_inference(root):
     if len(pattern.findall(text)) != 1:
         sys.exit('PATCH FAILED FaceParsing block: expected exactly one')
     text = pattern.sub('    fp = None  # no face-parsing network: plain ellipse mask (see blending.ellipse_mask)\n', text)
+    # A frame with no detected face (bbox 0,0,0,0) was skipped, so the numbered frames then began after index 0 and
+    # ffmpeg found no first image (run 51458276455: 13 such frames, no video). Keep the numbering: write the original frame.
+    text = replace_exact(
+        text,
+        '                except:\n                    continue\n',
+        '                except:\n                    cv2.imwrite(f"{result_img_save_path}/{str(i).zfill(8)}.png", ori_frame)\n                    continue\n',
+        1, 'skipped frame keeps its number')
     open(path, 'w', encoding='utf-8').write(text)
 
 

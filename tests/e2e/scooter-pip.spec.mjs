@@ -90,7 +90,7 @@ for (const browserName of BROWSERS) {
         const problems = [];
         try {
           await stubProviders(context, loops);
-          const page = await context.newPage();
+          const page = await context.newPage(); page.setDefaultTimeout(20_000);
           const origin = new URL(BASE).origin;
           page.on('console', (m) => { if (m.type() === 'error' && !(loops === 'off' && /status of 404/.test(m.text()))) problems.push(`WALK_ERROR console: ${m.text().slice(0, 160)}`); });
           page.on('pageerror', (e) => problems.push(`WALK_ERROR pageerror: ${String(e.message).slice(0, 160)}`));
@@ -190,7 +190,7 @@ for (const browserName of BROWSERS) {
       const problems = [];
       try {
         await stubProviders(context, 'on');
-        const page = await context.newPage();
+        const page = await context.newPage(); page.setDefaultTimeout(20_000);
         const origin = new URL(BASE).origin;
         page.on('console', (m) => { if (m.type() === 'error') problems.push(`WALK_ERROR console: ${m.text().slice(0, 160)}`); });
         page.on('pageerror', (e) => problems.push(`WALK_ERROR pageerror: ${String(e.message).slice(0, 160)}`));
