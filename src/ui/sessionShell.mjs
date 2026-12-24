@@ -23,7 +23,7 @@ export function renderScooterStage(route, { lobby = false } = {}) {
         <img class="scooter-stage-photo avatar-photo" src="${moment.posterPath}" width="400" height="400" alt="AI Scooter" loading="eager" />
         <div class="scooter-stage-presence">
           <span class="presence-dot" aria-hidden="true"></span>
-          <span>AI Scooter</span>
+          <span class="presence-name">AI Scooter</span>
           <span class="presence-state" data-scooter-companion-status>${status}</span>
         </div>
       </div>

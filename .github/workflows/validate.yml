@@ -75,7 +75,15 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Load /practice/ in a browser and submit the profile form
-        run: npx playwright test tests/e2e/practice-profile-form.spec.mjs --project=desktop-chromium --project=mobile-chromium
+        run: npx playwright test tests/e2e/practice-profile-form.spec.mjs tests/e2e/practice-step-scroll.spec.mjs --project=desktop-chromium --project=mobile-chromium
+        env:
+          CI: 'true'
+
+      - name: Install the WebKit browser (iPhone engine)
+        run: npx playwright install --with-deps webkit
+
+      - name: Walk the practice steps on an iPhone 14 in WebKit
+        run: npx playwright test tests/e2e/practice-step-scroll.spec.mjs --project=phone-webkit
         env:
           CI: 'true'
 
