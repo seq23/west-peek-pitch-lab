@@ -118,7 +118,7 @@ const INSTRUMENT = () => {
     const c = window.__call; if (!listen || listen.currentTime === 0 && listen.paused) return;
     c.samples += 1;
     const r = root.getBoundingClientRect();
-    if (!r.width || !r.height) c.breaks.push('frame has no size');
+    if (!r.width || !r.height) { const pe = root.parentElement; const pr = pe.getBoundingClientRect(); const st = root.closest('.scooter-stage-session'); c.breaks.push(`frame has no size (stage ${st ? st.className : 'none'}; parent ${pe.className} ${getComputedStyle(pe).display} ${Math.round(pr.width)}x${Math.round(pr.height)}; own ${getComputedStyle(root).display})`); }
     if (listen.paused || listen.ended) c.breaks.push('LISTEN loop stopped');
     if (getComputedStyle(listen).opacity !== '1' || getComputedStyle(listen).visibility === 'hidden') c.breaks.push('LISTEN loop not opaque');
     const state = `${root.dataset.callState}:${root.dataset.callMoment || ''}`; if (c.states[c.states.length - 1] !== state) c.states.push(state);
@@ -180,7 +180,7 @@ async function frameChecks(page, problems, where, { scroll }) {
     const stage = document.querySelector('[data-scooter-stage]');
     const compact = tile;
     const label = document.querySelector('.scooter-stage-presence'); const lr = label ? label.getBoundingClientRect() : null;
-    return { w: r.width, h: r.height, compact, vh: window.innerHeight, inView: r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth, uncovered, fade, radius: parseFloat(getComputedStyle(root).borderTopLeftRadius),
+    return { w: r.width, h: r.height, compact, vh: window.innerHeight, inView: r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth, uncovered, fade, radius: parseFloat(getComputedStyle(tile ? root.closest('.scooter-stage-visual') : root).borderTopLeftRadius),
       live: !!document.querySelector('.call-live, [data-call-timer]'), labelText: label ? label.textContent.replace(/\s+/g, ' ').trim() : '', labelOverFrame: !!lr && lr.top < r.bottom - 1 && lr.bottom > r.top + 1 && lr.left < r.right && lr.right > r.left, labelBelow: !!lr && lr.top >= r.bottom - 1 };
   }, scroll);
   if (!f) { problems.push(`CALL_WINDOW no call window on ${where}`); return null; }
@@ -272,7 +272,7 @@ for (const browserName of BROWSERS) {
               await page.waitForSelector('[data-call-window]');
               await frameChecks(page, problems, 'the lobby', { scroll: true });
               await page.waitForFunction(() => window.__call.samples > 3, null, { timeout: 20_000 }).catch(() => problems.push('CALL_WINDOW lobby: the LISTEN loop never played'));
-              const welcome = video === 'ok' ? await walkMoment(page, problems, 'welcome', { clips: [clipPath('welcome')], touch: vp.touch }) : null;
+              const welcome = video === 'ok' ? await walkMoment(page, problems, 'welcome', { clips: [clipPath('welcome')], touch: vp.touch, ring: browserName !== 'webkit' }) : null;
               if (video === 'off') { await page.waitForTimeout(2500); const lobby = await page.evaluate(() => window.__call.states); if (lobby.some((s) => s.startsWith('speaking:'))) problems.push('CALL_WINDOW lobby: he spoke although no clip exists (' + JSON.stringify(lobby) + ')'); }
               await shoot('00a-welcome-done');
               if (video === 'ok' && welcome && !welcome.listenMoved) problems.push('CALL_WINDOW lobby: the LISTEN loop is not advancing');
@@ -302,14 +302,14 @@ for (const browserName of BROWSERS) {
               if (callOn) {
                 await frameChecks(page, problems, 'the verdict (as scrolled by the page itself)', { scroll: false });
                 await shoot('03-verdict-speaking');
-                const verdict = await walkMoment(page, problems, 'verdict', { clips: VERDICT_CLIPS.filter((clip) => clip.url !== MISSING_CLIP).map((clip) => clip.url), touch: vp.touch });
+                const verdict = await walkMoment(page, problems, 'verdict', { clips: VERDICT_CLIPS.filter((clip) => clip.url !== MISSING_CLIP).map((clip) => clip.url), touch: vp.touch, ring: browserName !== 'webkit' });
                 steps.push({ step: 'verdict clips played in order in the call window, the missing one skipped, LISTEN loop between', proof: 'real <video>, real Web Audio analyser, mocked clip bytes' });
                 if (verdict && !verdict.listenMoved) problems.push('CALL_WINDOW verdict: the LISTEN loop is not advancing');
               } else {
                 // No loop files in R2: no empty video box. The photo shows, the LISTEN video is hidden, his clips still play over it.
                 await page.waitForFunction((n) => document.querySelectorAll('[data-clip-captions] li').length >= n, lines.length, { timeout: 30_000 }).catch(() => problems.push('CALL_WINDOW noloops: his clips did not play over the photo'));
                 const win = await page.evaluate(() => { const r = document.querySelector('[data-call-window]'); const l = r && r.querySelector('[data-call-listen]'); return { has: !!r, loops: r ? r.dataset.callLoops : '', listenShown: !!l && getComputedStyle(l).display !== 'none' && l.getBoundingClientRect().height > 0, photo: !!document.querySelector('.call-photo') }; });
-                if (win.has && win.listenShown) problems.push('CALL_WINDOW noloops: an empty LISTEN video box is on screen when the loop files are missing');
+                if (win.has && win.listenShown) problems.push('CALL_WINDOW noloops: an empty LISTEN video box is on screen when the loop files are missing (loops=' + win.loops + ')');
                 if (!win.photo) problems.push('CALL_WINDOW noloops: no photo of Scooter shows when the loop files are missing');
                 await shoot('03-noloops-verdict');
               }

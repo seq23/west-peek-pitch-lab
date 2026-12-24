@@ -41,6 +41,9 @@ export function mountCallWindow(doc = document) {
   lastSource?.addEventListener('error', loopFailed, { once: true });
   listen?.addEventListener('error', loopFailed, { once: true });
   listen?.addEventListener('playing', () => { root.dataset.callLoops = 'ready'; root.dataset.callListen = 'playing'; });
+  // The failure may have fired before these listeners were attached (a phone loads the page slower than the video fails): ask the element too.
+  const noSource = () => { if (listen && listen.networkState === 3 && root.dataset.callListen !== 'playing') loopFailed(); };
+  noSource(); listen?.addEventListener('loadstart', () => setTimeout(noSource, 0)); setTimeout(noSource, 1500); setTimeout(noSource, 4000);
   listen?.play?.().catch(() => {});
 
   function meter(media) {
