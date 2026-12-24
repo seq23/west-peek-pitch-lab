@@ -35,8 +35,10 @@ async function submitProfile(page) {
   // only scroll after the click is the page's own.
   await page.evaluate(() => document.querySelector('[data-profile-form] button[type="submit"]')?.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await settleScroll(page);
+  // Main's legal change (#35, 23 Dec 2026) leaves the founder-network box unticked; tick it to reach the saved state, as scroll-journey does.
+  await page.getByRole('checkbox', { name: /Add me to the West Peek founder network/i }).check();
   await page.getByRole('button', { name: /Continue to your first question/i }).click();
-  await expect(page.locator('[data-profile-sync-status]')).toContainText(/Profile saved with West Peek|We received your details/i);
+  await expect(page.locator('[data-profile-sync-status]')).toContainText(/You are on the West Peek founder network|We received your details/i);
 }
 
 async function walk(page, steps) {
