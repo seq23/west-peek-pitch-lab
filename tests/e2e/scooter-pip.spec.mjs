@@ -97,10 +97,10 @@ for (const browserName of BROWSERS) {
           page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(origin) && !(loops === 'off' && r.url().includes('/api/avatar/loop/'))) problems.push(`WALK_ERROR ${r.status()} ${new URL(r.url()).pathname}`); });
 
           await page.goto(`${BASE}/practice/`, { waitUntil: 'load' });
-          await page.waitForSelector('[data-scooter-stage].scooter-stage-session');
+          await page.waitForSelector('[data-scooter-stage].scooter-stage-session', { state: 'attached' });
           // Phones start minimized; on a desktop the call opens big, so press Minimize like a customer would.
           if (!(await page.evaluate(() => document.querySelector('[data-scooter-stage]').classList.contains('is-minimized')))) await page.click('[data-scooter-stage-toggle]');
-          await page.waitForSelector('[data-scooter-stage].is-minimized');
+          await page.waitForSelector('[data-scooter-stage].is-minimized .scooter-stage-visual'); // the section itself is 0 px high when minimized, so wait on the tile
           expect(await page.locator('[data-scooter-step]').count(), 'the page has a step heading to guide').toBeGreaterThan(0);
           const fails = [];
           const tileSel = '.scooter-stage-session.is-minimized .scooter-stage-visual';
@@ -199,9 +199,9 @@ for (const browserName of BROWSERS) {
 
         // Step 1 is the profile gate (no profile saved): Greet plays the welcome and says the step-1 line.
         await page.goto(`${BASE}/practice/`, { waitUntil: 'load' });
-        await page.waitForSelector('[data-scooter-stage].scooter-stage-session');
+        await page.waitForSelector('[data-scooter-stage].scooter-stage-session', { state: 'attached' });
         if (!(await page.evaluate(() => document.querySelector('[data-scooter-stage]').classList.contains('is-minimized')))) await page.click('[data-scooter-stage-toggle]');
-        await page.waitForSelector('[data-scooter-stage].is-minimized');
+        await page.waitForSelector('[data-scooter-stage].is-minimized .scooter-stage-visual'); // the section itself is 0 px high when minimized, so wait on the tile
         const line1 = await page.evaluate(() => document.querySelector('[data-scooter-step]')?.getAttribute('data-scooter-step') || '');
         if (!/^Step 1/.test(line1)) fails.push(`GREET the first heading's line is "${line1}"`);
         await page.click('.scooter-stage-session.is-minimized [data-pip="greet"]');
