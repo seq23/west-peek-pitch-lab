@@ -143,17 +143,17 @@ export function setupPip({ stage, phone, win, playMoment }) {
   phone.addEventListener('change', apply);
 
   // ---- drag, then snap to the nearest corner ----
-  let start = null;
+  let start = null; let droppedAt = 0;
   visual.addEventListener('pointerdown', (event) => {
     if (!isTile() || event.button > 0 || event.target.closest('.pip-btn')) return;
     const r = visual.getBoundingClientRect();
     start = { x: event.clientX, y: event.clientY, left: r.left, top: r.top, id: event.pointerId };
   });
-  visual.addEventListener('pointermove', (event) => {
+  window.addEventListener('pointermove', (event) => {
     if (!start || event.pointerId !== start.id) return;
     const dx = event.clientX - start.x; const dy = event.clientY - start.y;
     if (!dragging && Math.hypot(dx, dy) < 6) return;
-    if (!dragging) { dragging = true; try { visual.setPointerCapture(event.pointerId); } catch { /* fine */ } visual.classList.add('is-dragging'); }
+    if (!dragging) { dragging = true; visual.classList.add('is-dragging'); }
     const size = visual.offsetWidth;
     visual.style.right = 'auto'; visual.style.bottom = 'auto'; visual.style.transform = 'none';
     visual.style.left = `${Math.max(0, Math.min(window.innerWidth - size, start.left + dx))}px`;
@@ -163,6 +163,7 @@ export function setupPip({ stage, phone, win, playMoment }) {
     if (!start || event.pointerId !== start.id) return;
     const wasDragging = dragging; start = null; dragging = false;
     if (!wasDragging) return;
+    droppedAt = Date.now();
     const r = visual.getBoundingClientRect();
     const left = r.left + r.width / 2 < window.innerWidth / 2; const top = r.top + r.height / 2 < window.innerHeight / 2;
     visual.style.left = visual.style.top = visual.style.right = visual.style.bottom = visual.style.transform = '';
@@ -171,8 +172,11 @@ export function setupPip({ stage, phone, win, playMoment }) {
     stage.dataset.corner = prefs.corner;
     place();
   };
-  visual.addEventListener('pointerup', drop);
-  visual.addEventListener('pointercancel', drop);
+  // Listen on the window, not the tile: a quick flick leaves the tile before the first move is read, and the drag must still follow.
+  window.addEventListener('pointerup', drop);
+  window.addEventListener('pointercancel', drop);
+  // A drag that ends over the Hear Scooter button must not also press it.
+  visual.addEventListener('click', (event) => { if (Date.now() - droppedAt < 400) { event.stopPropagation(); event.preventDefault(); } }, true);
 
   // ---- the step guide: after "Greet me", one short written line at each step heading as it comes into reach ----
   const stepKey = (el) => `${el.id}|${el.dataset.scooterStep}`;
