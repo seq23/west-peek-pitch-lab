@@ -30,13 +30,13 @@ async function submitProfile(page) {
   await page.getByRole('textbox', { name: /^Name\b/i }).fill('TEST Founder');
   await page.getByRole('textbox', { name: /^Email\b/i }).fill('test-founder@example.com');
   await page.getByLabel(/Company or project/i).fill('TEST Co');
+  // Main's legal change (#35, 23 Dec 2026) leaves the founder-network box unticked; tick it to reach the saved state, as scroll-journey does.
+  await page.getByRole('checkbox', { name: /Add me to the West Peek founder network/i }).check();
   // Playwright's own scroll to the button is animated by the page's smooth scrolling and was still running when the
   // click landed (CI 23 Dec 2026: the heading ended 166px above the fold once). Park the button in view first so the
   // only scroll after the click is the page's own.
   await page.evaluate(() => document.querySelector('[data-profile-form] button[type="submit"]')?.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await settleScroll(page);
-  // Main's legal change (#35, 23 Dec 2026) leaves the founder-network box unticked; tick it to reach the saved state, as scroll-journey does.
-  await page.getByRole('checkbox', { name: /Add me to the West Peek founder network/i }).check();
   await page.getByRole('button', { name: /Continue to your first question/i }).click();
   await expect(page.locator('[data-profile-sync-status]')).toContainText(/You are on the West Peek founder network|We received your details/i);
 }
