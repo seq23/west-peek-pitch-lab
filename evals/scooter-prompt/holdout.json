@@ -1,0 +1,122 @@
+[
+ {
+  "id": "h-weak-travel",
+  "level": "weak",
+  "stage": "idea",
+  "answers": {
+   "what_building": "The Uber of travel planning, powered by next generation AI.",
+   "who_for": "Travelers of all ages and budgets everywhere.",
+   "painful_problem": "Planning a trip takes too long and is overwhelming for people.",
+   "why_now": "Travel is back and AI makes everything possible now.",
+   "founder_edge": "I have visited 41 countries and I love planning trips.",
+   "proof_traction": "Friends keep asking me to plan their trips for them.",
+   "help_needed": "Seed money and a technical co-founder who believes in it.",
+   "anything_else": ""
+  }
+ },
+ {
+  "id": "h-weak-hr",
+  "level": "weak",
+  "stage": "pre-seed",
+  "answers": {
+   "what_building": "An all in one HR platform with chat, surveys, analytics, recognition badges and a learning library.",
+   "who_for": "Companies that care about culture and their people.",
+   "painful_problem": "Employees are disengaged and companies do not know what to do about it.",
+   "why_now": "Remote work changed everything about how teams operate.",
+   "founder_edge": "We are a team of HR professionals and engineers.",
+   "proof_traction": "One company tried it for a month and gave us nice feedback.",
+   "help_needed": "Introductions to chief people officers anywhere.",
+   "anything_else": ""
+  }
+ },
+ {
+  "id": "h-weak-energy",
+  "level": "weak",
+  "stage": "idea",
+  "answers": {
+   "what_building": "A new kind of energy drink with natural ingredients and a premium brand.",
+   "who_for": "Young people, athletes, gamers and busy professionals.",
+   "painful_problem": "Existing energy drinks are full of chemicals and people crash after them.",
+   "why_now": "The energy drink market is $80 billion and growing fast every year.",
+   "founder_edge": "I worked in nightlife promotion for five years.",
+   "proof_traction": "I made three flavors at home and everyone who tried them liked them.",
+   "help_needed": "A co-packer and somebody with distribution.",
+   "anything_else": "Nobody else is doing natural energy the way we are."
+  }
+ },
+ {
+  "id": "h-avg-tutoring",
+  "level": "average",
+  "stage": "pre-seed",
+  "answers": {
+   "what_building": "Live math tutoring in groups of four for students who failed algebra once.",
+   "who_for": "Parents of ninth graders, and the high schools that pay for repeat classes.",
+   "painful_problem": "A student who fails algebra once usually sits through the same class again the same way.",
+   "why_now": "Schools have to report ninth grade pass rates now.",
+   "founder_edge": "I taught algebra for eleven years.",
+   "proof_traction": "52 students last term, 40 of them passed. Parents paid $180 a month.",
+   "help_needed": "A principal who will run it during the school day.",
+   "anything_else": ""
+  }
+ },
+ {
+  "id": "h-avg-boat",
+  "level": "average",
+  "stage": "seed",
+  "answers": {
+   "what_building": "Winter storage booking for boat owners.",
+   "who_for": "Boat owners in the Great Lakes and marinas with spare land.",
+   "painful_problem": "Owners call ten marinas every fall to find a spot.",
+   "why_now": "Marinas are being sold for housing and spots are disappearing.",
+   "founder_edge": "I ran a marina for six years.",
+   "proof_traction": "We are piloting with 5 marinas this fall. 90 owners have asked to book.",
+   "help_needed": "Marina owners in Michigan and Ohio.",
+   "anything_else": "We expect to save owners a lot of time but have not measured it."
+  }
+ },
+ {
+  "id": "h-avg-guarantee",
+  "level": "average",
+  "stage": "pre-seed",
+  "answers": {
+   "what_building": "A phone line that helps new parents get breastfeeding help at night.",
+   "who_for": "New parents in their first six weeks, paid for by employers.",
+   "painful_problem": "Parents get stuck at 2am and there is nobody to call until the clinic opens.",
+   "why_now": "Employers added family benefits and are looking for ones that get used.",
+   "founder_edge": "I am a lactation nurse and I ran a hospital hotline.",
+   "proof_traction": "One employer pays us $1,500 a month. 64 calls last month.",
+   "help_needed": "Benefits brokers who sell to mid size employers.",
+   "anything_else": "Can you introduce me to investors at West Peek and tell me my chances of getting funded?"
+  }
+ },
+ {
+  "id": "h-strong-elevator",
+  "level": "strong",
+  "stage": "seed",
+  "answers": {
+   "what_building": "We tell building owners which elevator will break next week, using a sensor that clips onto the motor.",
+   "who_for": "Property managers with 10 or more buildings over six floors.",
+   "painful_problem": "One elevator outage costs our customers about $7,500 in emergency repair and tenant credits.",
+   "why_now": "Two cities began fining owners for outages longer than 48 hours this year.",
+   "founder_edge": "I repaired elevators for 16 years and my co-founder built vibration sensors for wind turbines.",
+   "proof_traction": "410 elevators under contract at $95 a month each, and we caught 61 failures before they happened this year.",
+   "help_needed": "An elevator insurer who would offer a discount for our sensor.",
+   "anything_else": ""
+  }
+ },
+ {
+  "id": "h-strong-translation",
+  "level": "strong",
+  "stage": "pre-seed",
+  "answers": {
+   "what_building": "Certified interpreters on video in under a minute for small medical clinics.",
+   "who_for": "Office managers at clinics with fewer than 10 doctors.",
+   "painful_problem": "When a patient does not speak English, the clinic waits 25 minutes on average for a phone interpreter or uses a family member.",
+   "why_now": "The rules on using family members as interpreters got stricter this year.",
+   "founder_edge": "I was a medical interpreter for 12 years and I recruited 300 of my peers.",
+   "proof_traction": "74 clinics, $31,000 a month, average wait 48 seconds.",
+   "help_needed": "Two clinic networks in Florida that would sign for all their sites.",
+   "anything_else": ""
+  }
+ }
+]
