@@ -19,8 +19,14 @@ export async function stepCheck(page, { name, heading, textarea = null }) {
     const bottomOf = (el) => (el ? el.getBoundingClientRect().bottom : 0);
     const stuck = (el) => el && ['sticky', 'fixed'].includes(getComputedStyle(el).position);
     const header = document.querySelector('.site-header');
-    const dock = document.querySelector('.scooter-stage-session.is-live');
-    const edge = Math.max(stuck(header) ? bottomOf(header) : 0, stuck(dock) ? bottomOf(dock) : 0);
+    const session = document.querySelector('.scooter-stage-session.is-live');
+    // Minimized, the call is a small fixed tile (the section itself is 0 px high): measure the tile. It sits in a corner and
+    // moves clear of fields, so it never pushes content down; it must simply not sit on the heading or the textarea.
+    const tile = session && session.classList.contains('is-minimized') ? session.querySelector('.scooter-stage-visual') : null;
+    const dock = tile || session;
+    const edge = Math.max(stuck(header) ? bottomOf(header) : 0, !tile && stuck(dock) ? bottomOf(dock) : 0);
+    const tr0 = tile ? tile.getBoundingClientRect() : null;
+    const under = (r) => !!(tr0 && r && Math.min(tr0.right, r.right) - Math.max(tr0.left, r.left) > 1 && Math.min(tr0.bottom, r.bottom) - Math.max(tr0.top, r.top) > 1);
     const h = document.querySelector(heading);
     const t = textarea ? document.querySelector(textarea) : null;
     const hr = h ? h.getBoundingClientRect() : null;
@@ -29,7 +35,7 @@ export async function stepCheck(page, { name, heading, textarea = null }) {
     return {
       y: Math.round(window.scrollY), vh, edge: Math.round(edge), dockHeight: dock ? Math.round(dock.getBoundingClientRect().height) : 0,
       headingTop: hr ? Math.round(hr.top) : null, headingBottom: hr ? Math.round(hr.bottom) : null,
-      headingClear: hr ? hitsTarget(h, hr) : false,
+      headingClear: hr ? hitsTarget(h, hr) : false, headingUnderTile: under(hr), textareaUnderTile: under(tr),
       textareaTop: tr ? Math.round(tr.top) : null, textareaClear: tr ? hitsTarget(t, tr) : null, textareaBottom: tr ? Math.round(tr.bottom) : null
     };
   }, { heading, textarea });
@@ -39,12 +45,14 @@ export async function stepCheck(page, { name, heading, textarea = null }) {
     if (m.headingTop < m.edge) fails.push(`${STEP_COVERED} ${name}: heading top ${m.headingTop}px is under the sticky header/dock (edge ${m.edge}px)`);
     if (m.headingBottom > m.vh) fails.push(`${STEP_COVERED} ${name}: heading is below the fold (bottom ${m.headingBottom}px, viewport ${m.vh}px; scrollY ${m.y})`);
     if (!m.headingClear) fails.push(`${STEP_COVERED} ${name}: something sits on top of the heading`);
+    if (m.headingUnderTile) fails.push(`${STEP_COVERED} ${name}: the Scooter tile sits on the heading`);
   }
   if (textarea) {
     if (m.textareaTop === null) fails.push(`${STEP_COVERED} ${name}: textarea ${textarea} not found`);
     else {
       if (m.textareaTop < m.edge) fails.push(`${STEP_COVERED} ${name}: textarea top ${m.textareaTop}px is under the sticky header/dock (edge ${m.edge}px)`);
       if (!m.textareaClear) fails.push(`${STEP_COVERED} ${name}: the dock covers the top of the textarea`);
+      if (m.textareaUnderTile) fails.push(`${STEP_COVERED} ${name}: the Scooter tile covers the textarea`);
     }
   }
   return { name, ...m, fails };
