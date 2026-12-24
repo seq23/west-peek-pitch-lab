@@ -112,6 +112,21 @@ for (const browserName of BROWSERS) {
           // The old long bar is gone from the minimized state.
           if (await page.evaluate(() => { const p = document.querySelector('.scooter-stage-session.is-minimized .scooter-stage-presence'); return !!p && p.getBoundingClientRect().width > 0 && getComputedStyle(p).display !== 'none'; })) fails.push('SQUARE the "AI Scooter" bar still shows beside the tile');
 
+          // AI LABEL: the bar is hidden here, so the tile itself must say AI, inside the tile and clear of every button.
+          const ai = await page.evaluate((sel) => {
+            const visual = document.querySelector(sel); const b = visual && visual.querySelector('[data-call-ai-badge]');
+            if (!b || getComputedStyle(b).display === 'none') return { ok: false, why: 'no AI mark on the tile' };
+            const r = b.getBoundingClientRect(); const t = visual.getBoundingClientRect();
+            if (!/^AI$/.test(b.textContent.trim()) || r.width < 8) return { ok: false, why: `AI mark reads "${b.textContent}" at ${r.width}px` };
+            if (r.left < t.left || r.right > t.right || r.top < t.top || r.bottom > t.bottom) return { ok: false, why: 'AI mark sticks out of the tile' };
+            for (const btn of visual.querySelectorAll('.pip-btn')) {
+              const c = btn.getBoundingClientRect(); const cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+              if (Math.max(r.left, cx - 14) < Math.min(r.right, cx + 14) && Math.max(r.top, cy - 14) < Math.min(r.bottom, cy + 14)) return { ok: false, why: `AI mark covers the ${btn.dataset.pip} button` };
+            }
+            return { ok: true };
+          }, tileSel);
+          if (!ai.ok) fails.push(`AI_LABEL ${ai.why}`);
+
           // FACE
           const face = await page.evaluate((sel) => {
             const visual = document.querySelector(sel); if (!visual) return { ok: false, why: 'no tile' };

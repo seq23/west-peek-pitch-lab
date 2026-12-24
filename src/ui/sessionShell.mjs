@@ -36,11 +36,12 @@ export function renderScooterStage(route, { lobby = false } = {}) {
           <video class="call-video call-listen" data-call-listen muted loop playsinline autoplay preload="auto" poster="${LOOP_BASE}/poster.jpg" aria-hidden="true"><source src="${LOOP_BASE}/listen.mp4" type="video/mp4"><source src="${LOOP_BASE}/listen.webm" type="video/webm"></video>
           <video class="call-video call-moment" data-call-moment-video playsinline preload="none" aria-hidden="true"></video>
           <button class="call-hear" type="button" data-call-hear hidden>Hear Scooter</button>
+          <span class="call-ai-badge" data-call-ai-badge aria-hidden="true">AI</span>
         </div>${pip}
         <div class="scooter-stage-presence">
           <span class="presence-dot" aria-hidden="true"></span>
           <span>AI Scooter</span>
-          <span class="presence-kind">&middot; video call</span>
+          <span class="presence-kind">&middot; AI pitch coach</span>
           <span class="presence-state" data-scooter-companion-status>${status}</span>
         </div>
       </div>

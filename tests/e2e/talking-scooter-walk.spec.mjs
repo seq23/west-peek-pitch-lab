@@ -194,7 +194,7 @@ async function frameChecks(page, problems, where, { scroll }) {
     if (Math.abs(f.w / f.h - 1) > 0.02 || ![96, 160].some((n) => Math.abs(f.w - n) <= 2)) problems.push(`CALL_WINDOW ${where}: the minimized tile is ${f.w.toFixed(0)}x${f.h.toFixed(0)}, wanted a 96 or 160 px square`);
   } else if (Math.abs(f.w / f.h - 16 / 9) > 0.02) problems.push(`CALL_WINDOW ${where}: frame is ${f.w.toFixed(0)}x${f.h.toFixed(0)}, not 16:9`);
   if (f.live) problems.push(`CALL_WINDOW ${where}: a LIVE badge or running timer is back (it overclaims next to "not a live human reviewer")`);
-  if (!f.compact && (!/AI Scooter/.test(f.labelText) || !/video call/.test(f.labelText))) problems.push(`CALL_WINDOW ${where}: the call label is "${f.labelText}", wanted "AI Scooter · video call"`);
+  if (!f.compact && (!/AI Scooter/.test(f.labelText) || !/AI pitch coach/.test(f.labelText))) problems.push(`CALL_WINDOW ${where}: the call label is "${f.labelText}", wanted "AI Scooter · AI pitch coach"`);
   if (f.compact) { /* the tile has no text label */ } else if (f.labelOverFrame) problems.push(`CALL_WINDOW ${where}: the name label sits over his face (it must be below the frame)`);
   else if (!f.labelBelow) problems.push(`CALL_WINDOW ${where}: the name label is not below the frame`);
   if (!f.inView) problems.push(`CALL_WINDOW ${where}: frame is not fully on screen`);
