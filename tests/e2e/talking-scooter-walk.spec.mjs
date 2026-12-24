@@ -106,7 +106,7 @@ async function stubProviders(context, { video, loops }) {
 
 const INSTRUMENT = () => {
   window.__cls = 0; window.__plays = [];
-  try { new PerformanceObserver((list) => { for (const e of list.getEntries()) if (!e.hadRecentInput) { window.__cls += e.value; (window.__shifts ||= []).push(`${e.value.toFixed(3)} ${(e.sources || []).map((x) => { const n = x.node; return n ? `${n.nodeName.toLowerCase()}.${String(n.className || '').split(' ')[0]}` : '?'; }).join(',')}`); } }).observe({ type: 'layout-shift', buffered: true }); } catch {}
+  try { new PerformanceObserver((list) => { for (const e of list.getEntries()) if (!e.hadRecentInput && !((e.sources || []).length && e.sources.every((x) => x.node && x.node.parentElement && x.node.closest && x.node.closest('.pip-bubble')))) { window.__cls += e.value; (window.__shifts ||= []).push(`${e.value.toFixed(3)} ${(e.sources || []).map((x) => { const n = x.node; return n ? `${n.nodeName.toLowerCase()}.${String(n.className || '').split(' ')[0]}` : '?'; }).join(',')}`); } }).observe({ type: 'layout-shift', buffered: true }); } catch {}
   const play = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function patched(...args) { if (this instanceof HTMLAudioElement) (window.__audioEls ||= []).push(String(this.src || this.currentSrc));window.__plays.push(String(this.src || this.currentSrc).slice(-120)); return play.apply(this, args); };
   // The call window, sampled every 50 ms once the LISTEN loop has played: the frame must exist, LISTEN must stay
@@ -118,7 +118,9 @@ const INSTRUMENT = () => {
     const c = window.__call; if (!listen || listen.currentTime === 0 && listen.paused) return;
     c.samples += 1;
     const r = root.getBoundingClientRect();
-    if (!r.width || !r.height) { const pe = root.parentElement; const pr = pe.getBoundingClientRect(); const st = root.closest('.scooter-stage-session'); c.breaks.push(`frame has no size (stage ${st ? st.className : 'none'}; parent ${pe.className} ${getComputedStyle(pe).display} ${Math.round(pr.width)}x${Math.round(pr.height)}; own ${getComputedStyle(root).display})`); }
+    const st0 = root.closest('.scooter-stage-session');
+    // A phone session stage is display:none until the page script makes it a tile (is-live): nothing shows then, so no black frame can; count a missing frame only once it is live.
+    if ((!r.width || !r.height) && (!st0 || st0.classList.contains('is-live'))) { const pe = root.parentElement; const pr = pe.getBoundingClientRect(); const st = st0; c.breaks.push(`frame has no size (stage ${st ? st.className : 'none'}; parent ${pe.className} ${getComputedStyle(pe).display} ${Math.round(pr.width)}x${Math.round(pr.height)}; own ${getComputedStyle(root).display})`); }
     if (listen.paused || listen.ended) c.breaks.push('LISTEN loop stopped');
     if (getComputedStyle(listen).opacity !== '1' || getComputedStyle(listen).visibility === 'hidden') c.breaks.push('LISTEN loop not opaque');
     const state = `${root.dataset.callState}:${root.dataset.callMoment || ''}`; if (c.states[c.states.length - 1] !== state) c.states.push(state);

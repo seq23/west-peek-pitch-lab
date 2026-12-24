@@ -45,6 +45,8 @@ export function mountCallWindow(doc = document) {
   const noSource = () => { if (listen && listen.networkState === 3 && root.dataset.callListen !== 'playing') loopFailed(); };
   noSource(); listen?.addEventListener('loadstart', () => setTimeout(noSource, 0)); setTimeout(noSource, 1500); setTimeout(noSource, 4000);
   listen?.play?.().catch(() => {});
+  // A browser may pause a loop while its stage is hidden (a phone shows the tile only once the page script has run): start it again when the frame gets a size.
+  if (listen && typeof ResizeObserver === 'function') new ResizeObserver(() => { if (listen.paused && !listen.ended && root.dataset.callLoops !== 'none' && root.getBoundingClientRect().width > 0) listen.play?.().catch(() => {}); }).observe(root);
 
   function meter(media) {
     // Speaking ring: how loud the clip is right now (Web Audio AnalyserNode). No Web Audio: a steady glow.
