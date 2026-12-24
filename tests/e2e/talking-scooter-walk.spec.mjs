@@ -165,6 +165,8 @@ async function settleScroll(page) {
   await page.evaluate(() => new Promise((done) => { let last = -1; let still = 0; const tick = () => { const y = window.scrollY; still = y === last ? still + 1 : 0; last = y; if (still >= 8) done(); else requestAnimationFrame(tick); }; tick(); setTimeout(done, 4000); }));
 }
 async function frameChecks(page, problems, where, { scroll }) {
+  // On a phone the session stage is hidden until the page script has made it a tile (is-live): measure only after that, and say so if it never happens.
+  await page.waitForFunction(() => { const st = document.querySelector('[data-scooter-stage]'); return !st || !st.classList.contains('scooter-stage-session') || st.classList.contains('is-live'); }, null, { timeout: 15_000 }).catch(() => problems.push(`CALL_WINDOW ${where}: the stage never became live (the page script did not set up Scooter)`));
   if (!scroll) await settleScroll(page);
   const f = await page.evaluate((doScroll) => {
     const root = document.querySelector('[data-call-window]'); if (!root) return null;
@@ -277,7 +279,7 @@ for (const browserName of BROWSERS) {
               await shoot('00a-welcome-done');
               if (video === 'ok' && welcome && !welcome.listenMoved) problems.push('CALL_WINDOW lobby: the LISTEN loop is not advancing');
               if (!((await page.locator('[data-scooter-companion-script]').first().innerText()).trim().length > 20)) problems.push('CALL_WINDOW lobby: no written welcome (chat text) on the page');
-              const cls = await page.evaluate(() => window.__cls); if (cls > 0.125) problems.push(`SCROLL_JUMP lobby layout shift ${cls.toFixed(3)} is above 0.125`);
+              const cls = await page.evaluate(() => window.__cls); if (cls > 0.125) problems.push(`SCROLL_JUMP lobby layout shift ${cls.toFixed(3)} is above 0.125 (${(await page.evaluate(() => (window.__shifts || []).slice(0, 4).join(' | ')))})`);
               steps.push({ step: 'welcome video played, then LISTEN loop', proof: 'real <video> elements, mocked loop/clip bytes' });
             }
             await page.goto(`${BASE}/story-card/`, { waitUntil: 'load' });
@@ -338,8 +340,8 @@ for (const browserName of BROWSERS) {
             if (audioEls.length) problems.push(`WALK_ERROR an audio element played (${audioEls.join(' | ')}): his voice may only come from a video clip`);
             const footer = await scrollCheck(page, problems, (s) => shoot(`04-${s}`));
             steps.push({ step: 'scrolled to the footer', proof: `real page; footer link ${footer.height || 0}px tall` });
-            const end = await page.evaluate(() => ({ cls: window.__cls, rejections: window.__rejections || [], broken: [...document.images].filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.getAttribute('src')), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
-            if (end.cls > 0.125) problems.push(`SCROLL_JUMP layout shift ${end.cls.toFixed(3)} is above 0.125 (the 0.1 good mark plus the 25% margin)`);
+            const end = await page.evaluate(() => ({ cls: window.__cls, shifts: (window.__shifts || []).slice(0, 4).join(' | '), rejections: window.__rejections || [], broken: [...document.images].filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.getAttribute('src')), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+            if (end.cls > 0.125) problems.push(`SCROLL_JUMP layout shift ${end.cls.toFixed(3)} is above 0.125 (the 0.1 good mark plus the 25% margin; ${end.shifts})`);
             for (const r of end.rejections) problems.push(`WALK_ERROR unhandled rejection: ${r.slice(0, 120)}`);
             for (const b of end.broken) problems.push(`WALK_ERROR broken image: ${b}`);
             if (end.overflow > 1) problems.push(`WALK_ERROR page scrolls sideways by ${end.overflow}px`);

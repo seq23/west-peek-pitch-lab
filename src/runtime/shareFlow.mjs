@@ -101,7 +101,7 @@ export function hydrateThankYouStatus() {
   const dockScript = document.querySelector('[data-scooter-companion-script]'); if (dockScript) dockScript.textContent = THANK_YOU_DOCK_SCRIPT;
 }
 
-export function hydrateShareFlow() { const root = document.querySelector('[data-share-boundary]'); if(!root) return; renderShareForm(root, readAiStoryCard()); }
+export function hydrateShareFlow() { const root = document.querySelector('[data-share-boundary]'); if(!root) return; renderShareForm(root, readAiStoryCard()); root.dataset.ready = 'true'; }
 
 hydrateShareFlow();
 hydrateThankYouStatus();
