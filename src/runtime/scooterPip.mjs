@@ -69,9 +69,11 @@ export function setupPip({ stage, phone, win, playMoment }) {
     }
     return out;
   }
+  // While a finger or mouse is down on the tile, it stays put: a tap that moves the tile out from under the press never becomes a click.
+  let pressing = false;
   function place() {
     frame = 0;
-    if (!isTile() || dragging || prefs.closed) return;
+    if (!isTile() || dragging || pressing || prefs.closed) return;
     const things = obstacles();
     const order = [prefs.corner, ...CORNERS.filter((c) => c !== prefs.corner), ...FALLBACK_SPOTS];
     // The tile is laid out at the bottom right; any other corner is a transform. A moved top/left counts as a layout
@@ -99,9 +101,15 @@ export function setupPip({ stage, phone, win, playMoment }) {
   window.addEventListener('resize', schedule);
   window.visualViewport?.addEventListener('resize', schedule);
   document.addEventListener('focusin', (event) => {
+    if (stage.contains(event.target)) return; // pressing one of his own controls moves focus off the field; the tile must not hop away from under the press
     if (bubble && !stage.contains(event.target) && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) hideBubble();
     place(); // at once, not on the next frame: a field the person just tabbed to is never left under the tile
   });
+
+  stage.addEventListener('pointerdown', () => { pressing = true; }, true);
+  const released = () => { if (!pressing) return; pressing = false; schedule(); };
+  window.addEventListener('pointerup', released, true);
+  window.addEventListener('pointercancel', released, true);
 
   // ---- the chat bubble: his written line, beside the tile, dismissable, never cut mid-sentence ----
   function hideBubble() { if (bubble) bubble.hidden = true; clearTimeout(bubbleTimer); }
