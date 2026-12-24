@@ -206,6 +206,10 @@ This repo implements the suite Revision 3 lifecycle: machine-readable route mani
 
 Before applying a baseline ZIP, use `docs/runbooks/PRE_UPDATER_BASELINE_CHECKLIST.md`. It is the canonical checklist for required root files, safe environment examples, forbidden generated artifacts, ZIP integrity, updater preflight, and localhost-before-push execution.
 
+## Where Scooter's video clips live
+
+`docs/runbooks/CLIP_STORAGE.md`: the Cloudflare bucket is the live copy, Google Drive the second copy, never the Mac or this repo. Every new or changed clip goes to both and is checked in both.
+
 
 ## Phase 9E — Network OS profile-capture repair
 
