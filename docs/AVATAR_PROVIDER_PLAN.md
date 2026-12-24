@@ -1,3 +1,5 @@
+> **Superseded 23 Dec 2026 by her rulings:** sections 1 to 11 below are the Phase 1 plan. Wherever they describe voice rendered per visitor, voice over a photo or a live avatar provider, the section "Talking Scooter: video call or text" at the end wins: pre-recorded clips rendered once and reused, or text, nothing else.
+
 > **Current source-of-truth note:** For MVP v1 founder experience, `docs/MVP_V1_AI_SCOOTER_EXPERIENCE_CONTRACT.md` and `docs/MVP_V1_SCOOTER_SPEAKING_AND_COST_DISCIPLINE.md` control. Older language about optional media means degraded fallback only; it does not make talking Scooter optional at the required MVP moments.
 
 # Avatar + Voice Provider Plan — AI Scooter
@@ -81,7 +83,8 @@ Required env-controlled guardrails:
 
 - `COST_GUARD_ENABLED=true`
 - `VOICE_DAILY_MAX_RENDERS=50`
-- `AVATAR_DAILY_MAX_RENDERS=5`
+- `AVATAR_DAILY_MAX_RENDERS=3` (paid video only; the free routes below have no ceiling)
+- `AVATAR_PAID_VIDEO_ENABLED=false` by default: D-ID and HeyGen are not even listed unless this is `true` AND `AVATAR_DYNAMIC_GENERATION_ENABLED=true`, and they speak only a supplied Scooter-voice `audioUrl`
 - `AVATAR_MONTHLY_MAX_RENDERS=50`
 - `AVATAR_DYNAMIC_GENERATION_ENABLED=false` by default
 - `AVATAR_RENDER_FINAL_SUMMARY_ONLY=true` if dynamic video is enabled
@@ -150,3 +153,42 @@ V1 must not require:
 - deck upload;
 - paid email provider;
 - unlimited paid video generation.
+
+## Talking Scooter: video call or text (her rulings, 23 Dec 2026)
+
+Her words: "voice over the photo is out a real video call experience or text thats it"; "we can prerecord a lot of stuff so it feels likel more video call than chat"; "if its not good we just need to make the clips with heygen or D - ID paid one time and reuse".
+
+**Two modes only.**
+1. **Video call**: pre-recorded clips of Scooter (his cloned Fish voice, his face) played in a call window, with a silent listening loop between clips so it feels like a person waiting, not a slideshow.
+2. **Text**: the written feedback and the founder-specific lines. Founder-specific replies are never voiced: they are captions or notes beside the video, and they are shown only for a clip that actually played.
+
+There is no voice over a still photo, no canvas mouth, no audio element anywhere in the runtime (`tests/domain/talking-scooter-contracts.mjs` section 11 fails on `new Audio(`, `<audio`, `audioUrl`, `voice-loop`, `voice-still`).
+
+**Render once, reuse.** Clips are rendered one time in a batch (never per visitor, never on a page view), stored in the R2 bucket `pitch-lab-clips` as `clips/<id>.mp4`, and served by `/api/avatar/clip/<id>`. A visitor's `POST /api/voice/render` is refused (403 `visitor_renders_off`); `POST /api/avatar/render` only looks up clips that exist and answers 503 `avatar_unavailable` when there are none, so the page falls back to text.
+
+**How a verdict plays.** The model that reads the pitch returns `clipPlan`: 2 to 4 ids from the library in `src/server/avatar/clipLibrary.mjs`, in the order they should play. `sanitizeClipPlan` drops made-up, fixed-slot and duplicate ids. The server keeps the ids whose clip is in R2 (a missing clip or a failed R2 read is skipped, the text stays). The call window plays `final-summary`, then the picked clips, with the listening loop between them (`CLIP_GAP_MS = 700`). Three fixed moments are unchanged: welcome (lobby), verdict, goodbye (share step).
+
+**The loops** (`/api/avatar/loop/listen.{mp4,webm}`, `poster.jpg`, R2 `loops/`) are made once, free, from his approved still by `.github/workflows/avatar-loops.yml` (LivePortrait on GitHub Actions CPU, pinned commit `9b294b3d0536135442ea73cb01e6cb3ca7029dd3`). If a loop is missing the window shows his photo and the clips still play.
+
+### Where the clips come from (one-time batch, cap $25)
+
+| Route | What it is | Cost | Status |
+|---|---|---|---|
+| HeyGen v3 `heygen-avatar-6` (photo + Fish audio) | Hosted talking avatar, rendered once per clip | Library of 50 clips, 215.5 s: $20.85 quality, $10.43 turbo. First batch (12 clips, 53.5 s): $5.18 / $2.59 (`POST /v3/pricing/estimate`, 1 credit = $1) | `scripts/render-clips.mjs` written, **not run**: the wallet is $0.00 and no card is entered by an agent. |
+| D-ID | Same idea | Not priced | No key in the vault. |
+| MuseTalk V1.5 on GitHub Actions CPU (internal sample) | Lip-sync over his driving video, $0 | $0 | Sample only (`.github/workflows/musetalk-sample.yml`); see the licence table and `docs/SCOOTER_CLIP_LIBRARY.md`. Not in the manifest or any page. |
+| Option C: live per-founder video (InfiniteTalk on Modal about $0.15 to $0.45 a clip; LatentSync 1.6 about $0.06 a clip with the InsightFace buffalo_l non-commercial trap; Sync lipsync-2 about $0.50 a clip) | Would make a video for each founder | Priced only | **Not built.** Her call. |
+
+#### Licence notes (internal use; written down on purpose)
+
+| Part | Licence | What it means here |
+|---|---|---|
+| LivePortrait code (KwaiVGI) | MIT | Fine for any use. |
+| LivePortrait weights (`KlingTeam/LivePortrait`) | card says `license: mit` | Fine; the card is silent on the face-detector files below. |
+| InsightFace `buffalo_l` (used by LivePortrait to find the face) | Non-commercial research use only | Pitch Lab is West Peek's own free internal practice tool (her ruling: internal use). **If it is ever sold or put behind a payment, replace the detector or get a licence first.** |
+| MuseTalk V1.5 code and weights (TMElyralab, card revision b32b9e5e) | card says `license: mit`; "no limitation for both academic and commercial usage" | The weights were trained on HDTF and a private set: "communicate with the HDTF owner about commercialization issues". Internal sample only until her legal yes. |
+| MuseTalk's other models: sd-vae-ft-mse (mit), whisper-tiny (apache-2.0), DWPose `yzd-v` (apache-2.0) | as listed | Must comply with their own licences; all permit this use. |
+| Face-parse `79999_iter.pth` (CelebAMask-HQ) | Non-commercial | **Never fetched.** The sample replaces face-parse with an ellipse mask. |
+| S3FD face detector (WIDER FACE) | Research terms | **Never used** (patched out). |
+| Fish Audio `s3-pro-free` | Free tier, fair-use terms; commercial rights not confirmed | Used for the one-time clip audio only. His voice is his own and already consented (her ruling: "he already consented this is for us its internal"). No consent step is built. |
+| HeyGen / D-ID output | Paid-plan terms | Used once, output reused; no per-visitor use. |

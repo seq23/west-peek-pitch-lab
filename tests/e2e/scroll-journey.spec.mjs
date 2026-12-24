@@ -36,6 +36,9 @@ async function stubNetwork(page, outside) {
     if (!/^(127\.0\.0\.1|localhost)$/.test(url.hostname) && url.hostname !== new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:4173').hostname) { outside.push(request.url()); return route.abort(); }
     if (url.pathname === '/api/session') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'session_ready', sessionToken: 'test-session-token', turnstileSiteKey: '1x00000000000000000000AA', expiresAt: new Date(Date.now() + 3_600_000).toISOString() }) });
     if (url.pathname === '/api/pitch/profile-capture') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, intake_id: 'i-test', profile_id: 'p-test', review_status: 'lead_captured', database_write_status: 'stubbed' }) });
+    // The call window (PR #32) asks for its loop files and today's moment on every page. This walk judges scrolling, not video, so they answer 200 and quiet.
+    if (url.pathname.startsWith('/api/avatar/loop/')) return route.fulfill({ status: 200, contentType: url.pathname.endsWith('.jpg') ? 'image/jpeg' : url.pathname.endsWith('.mp4') ? 'video/mp4' : 'video/webm', body: '' });
+    if (url.pathname.startsWith('/api/call/moment/')) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"route":"none"}' });
     if (request.method() !== 'GET' && request.method() !== 'HEAD') return route.fulfill({ status: 202, contentType: 'application/json', body: '{"ok":true,"stubbed":true}' });
     return route.continue();
   });

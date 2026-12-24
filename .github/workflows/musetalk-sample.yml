@@ -1,0 +1,101 @@
+name: MuseTalk sample (internal, one-off)
+
+# ONE internal lip-sync sample of Scooter, made free on a GitHub CPU runner with MuseTalk V1.5 (code: MIT,
+# pinned commit). It is an INTERNAL sample only: the mp4 is an artifact, it is never added to the clip
+# manifest or to any page, and any public use waits for her legal yes (see docs/SCOOTER_CLIP_LIBRARY.md
+# for the licence of every file used and the HDTF "confirm commercial use" note).
+#
+# No face-parsing network (79999_iter.pth, CelebAMask-HQ, non-commercial) and no S3FD detector is used:
+# tools/musetalk-sample/patch_musetalk.py replaces them with the DWPose landmark box and a plain ellipse
+# mask, and fails the run if any of those code paths is left. Every remaining weight is fetched at a pinned
+# Hugging Face revision and refused unless its sha256 matches tools/musetalk-sample/weights.json.
+# Weights live in actions/cache only; nothing is committed.
+
+# Manual runs only (workflow_dispatch): no pull request or push starts a video job (her hold, 23 Dec 2026).
+# GitHub offers the manual run only once this file is on the default branch.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sample:
+    name: musetalk sample
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Pinned weights cache
+        id: weights-cache
+        uses: actions/cache@v4
+        with:
+          path: weights
+          key: musetalk-weights-${{ hashFiles('tools/musetalk-sample/weights.json') }}
+      - name: Fetch and verify weights (pinned revisions, sha256)
+        run: python tools/musetalk-sample/fetch_weights.py tools/musetalk-sample/weights.json weights
+      - name: MuseTalk at the pinned commit
+        run: |
+          COMMIT=$(python -c "import json;print(json.load(open('tools/musetalk-sample/weights.json'))['musetalk']['commit'])")
+          git clone https://github.com/TMElyralab/MuseTalk.git "$RUNNER_TEMP/mt"
+          git -C "$RUNNER_TEMP/mt" checkout "$COMMIT"
+          test "$(git -C "$RUNNER_TEMP/mt" rev-parse HEAD)" = "$COMMIT"
+      - name: Patch out face parsing and S3FD (ellipse mask instead)
+        run: python tools/musetalk-sample/patch_musetalk.py "$RUNNER_TEMP/mt"
+      - name: Install CPU PyTorch and the inference requirements
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu
+          # tensorflow, tensorboard, gradio and gdown are training or demo only, never imported by inference
+          grep -v -i -E '^(tensorflow|tensorboard|gradio|gdown)' "$RUNNER_TEMP/mt/requirements.txt" > "$RUNNER_TEMP/req.txt"
+          # chumpy (needed by mmpose) has a setup.py that imports pip, so it cannot build in pip's isolated environment
+          pip install "setuptools<70" wheel
+          pip install --no-build-isolation chumpy==0.70
+          pip install -r "$RUNNER_TEMP/req.txt"
+          pip install openmim
+          mim install mmengine
+          pip install mmcv==2.0.1 -f https://download.openmmlab.com/mmcv/dist/cpu/torch2.0.0/index.html
+          pip install mmdet==3.1.0 mmpose==1.1.0
+      - name: Inputs (cropped driving video, Fish welcome line)
+        run: |
+          mkdir -p "$RUNNER_TEMP/in"
+          # first 13 s, 25 fps, cropped above the burned-in captions and watermark
+          ffmpeg -v error -y -ss 0 -t 13 -i public/assets/avatar/scooter-driving-video-source.mp4 \
+            -vf "fps=25,crop=540:600:0:0" -an -c:v libx264 -crf 14 -pix_fmt yuv420p "$RUNNER_TEMP/in/driving.mp4"
+          ffmpeg -v error -y -i tools/musetalk-sample/welcome.mp3 -ar 16000 -ac 1 "$RUNNER_TEMP/in/welcome.wav"
+          ffprobe -v error -show_entries format=duration -of csv=p=0 "$RUNNER_TEMP/in/welcome.wav"
+          printf 'sample:\n video_path: "%s/in/driving.mp4"\n audio_path: "%s/in/welcome.wav"\n result_name: "musetalk-sample.mp4"\n' "$RUNNER_TEMP" "$RUNNER_TEMP" > "$RUNNER_TEMP/test.yaml"
+      - name: Run MuseTalk V1.5 (CPU)
+        run: |
+          mkdir -p "$RUNNER_TEMP/mt/models"
+          for d in musetalkV15 sd-vae whisper dwpose; do ln -s "$PWD/weights/$d" "$RUNNER_TEMP/mt/models/$d"; done
+          cd "$RUNNER_TEMP/mt"
+          START=$(date +%s)
+          python -I -c "print('isolated python ok')"
+          python -m scripts.inference --inference_config "$RUNNER_TEMP/test.yaml" --result_dir results/sample \
+            --unet_model_path models/musetalkV15/unet.pth --unet_config models/musetalkV15/musetalk.json \
+            --whisper_dir models/whisper --version v15 --ffmpeg_path "$(dirname "$(which ffmpeg)")" --batch_size 4
+          END=$(date +%s)
+          echo "render_seconds=$((END-START))" | tee "$GITHUB_WORKSPACE/render-time.txt"
+          find results -name 'musetalk-sample.mp4' -print
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "$(find results -name 'musetalk-sample.mp4' | head -1)" "$GITHUB_WORKSPACE/out/raw.mp4"
+      - name: Re-encode for the web and cut review stills
+        run: |
+          ffmpeg -v error -y -i out/raw.mp4 -c:v libx264 -crf 23 -preset medium -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 96k out/musetalk-sample.mp4
+          ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate -of compact out/musetalk-sample.mp4 | tee out/probe.txt
+          ffmpeg -v error -y -i out/musetalk-sample.mp4 -vf "fps=2,scale=270:-1,tile=8x4" -frames:v 1 out/contact.png
+          rm out/raw.mp4
+          cp render-time.txt out/
+          sha256sum out/musetalk-sample.mp4 | tee out/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: musetalk-sample
+          path: out
+          retention-days: 14
+          if-no-files-found: error

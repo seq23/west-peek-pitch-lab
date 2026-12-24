@@ -77,6 +77,13 @@ async function profileFieldsClear(page) {
   await page.goto('/practice/');
   await expect(page.locator('[data-profile-form]')).toBeVisible();
   fails.push(...(await dockLabelCheck(page, { name: 'profile-top' })).fails);
+  // A phone starts with the call minimized to his face and the controls (her ruling), so the name is checked on the open call.
+  if (page.viewportSize().width <= 720) {
+    await page.locator('.scooter-stage-session.is-minimized [data-pip="expand"]').click();
+    fails.push(...(await dockLabelCheck(page, { name: 'profile-top-open' })).fails);
+    await page.getByRole('button', { name: 'Minimize Scooter' }).click();
+    await expect(page.locator('[data-scooter-stage]')).toHaveClass(/is-minimized/);
+  }
   for (const field of ['Name', 'Email', 'Company or project']) {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.waitForTimeout(300);

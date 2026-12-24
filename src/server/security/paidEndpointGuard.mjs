@@ -35,7 +35,7 @@ export const PAID_ENDPOINTS = {
   voice_render: { maxBodyBytes: 2048, bucket: 'voice', perHour: 3, provider: 'voice', script: true },
   avatar_render: { maxBodyBytes: 2048, bucket: 'avatar', perHour: 1, provider: 'avatar', script: true }
 };
-const DAILY_CEILINGS = { llm: ['LLM_DAILY_MAX_CALLS', 300], voice: ['VOICE_DAILY_MAX_RENDERS', 50], avatar: ['AVATAR_DAILY_MAX_RENDERS', 20] };
+const DAILY_CEILINGS = { llm: ['LLM_DAILY_MAX_CALLS', 300], voice: ['VOICE_DAILY_MAX_RENDERS', 50], avatar: ['AVATAR_DAILY_MAX_RENDERS', 3] };
 
 function getEnv(env, key) { return String(env?.[key] ?? '').trim(); }
 
@@ -116,11 +116,11 @@ export function resetMemoryStore() { memoryStore.clear(); }
 
 // Called by the story-card / analyze endpoints: keeps the script the server generated for this
 // session, so voice/avatar can render it by id and never render caller text.
-export async function storeSessionScript({ env, sid, moment, text }) {
+export async function storeSessionScript({ env, sid, moment, text, clipTags = [] }) {
   const clean = String(text || '').trim().slice(0, MAX_SCRIPT_CHARS);
   if (!clean || !sid) return null;
   const scriptId = randomId();
-  await store(env).put(`pl:script:${scriptId}`, JSON.stringify({ sid, moment, text: clean }), SCRIPT_TTL_SECONDS);
+  await store(env).put(`pl:script:${scriptId}`, JSON.stringify({ sid, moment, text: clean, clipTags: Array.isArray(clipTags) ? clipTags.map(String).slice(0, 6) : [] }), SCRIPT_TTL_SECONDS);
   return scriptId;
 }
 
@@ -182,7 +182,7 @@ export async function guardPaidRequest({ request, env = {}, endpoint, fetchImpl 
     const callerText = String(body.text ?? '').trim();
     const callerAudio = String(body.audioUrl ?? '').trim();
     if (admin && !body.scriptId) {
-      script = { moment: String(body.moment ?? '').trim(), text: callerText, audioUrl: callerAudio };
+      script = { moment: String(body.moment ?? '').trim(), text: callerText, audioUrl: callerAudio, clipTags: Array.isArray(body.clipTags) ? body.clipTags.map(String).slice(0, 6) : [] };
     } else {
       if (!admin && (callerText || callerAudio)) {
         return { ok: false, response: jsonResponse({ status: 'forbidden', reason: 'Scooter only speaks text Pitch Lab wrote for your session.' }, 403) };
@@ -192,7 +192,7 @@ export async function guardPaidRequest({ request, env = {}, endpoint, fetchImpl 
       if (!saved || (!admin && saved.sid !== sid)) {
         return { ok: false, response: jsonResponse({ status: 'forbidden', reason: 'Scooter only speaks text Pitch Lab wrote for your session.' }, 403) };
       }
-      script = { moment: saved.moment, text: saved.text, audioUrl: '' };
+      script = { moment: saved.moment, text: saved.text, audioUrl: '', clipTags: Array.isArray(saved.clipTags) ? saved.clipTags : [] };
     }
   }
   const cacheKey = script && !script.audioUrl ? `pl:cache:${endpoint}:${await sha256(`${script.moment}|${script.text}`)}` : null;

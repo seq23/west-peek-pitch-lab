@@ -1,6 +1,7 @@
 import { PITCH_QUESTIONS, QUESTION_IDS, normalizeAnswer, validatePitchAnswers } from '../../runtime/pitchQuestions.mjs';
 import { STORY_STRENGTH_CATEGORIES, STORY_STRENGTH_LABELS, createStoryStrengthSignalsFromAnswers } from '../../runtime/storyCard.mjs';
 import { guardSpokenScript } from './spokenScriptGuard.mjs';
+import { sanitizeClipPlan } from '../avatar/clipLibrary.mjs';
 import { countWords, scriptNeedsEditorialReview, SCOOTER_MVP_V1_MEDIA_CONTRACT } from '../../runtime/scooterMediaContract.mjs';
 
 export const PHASE_4_AI_DISCLOSURE = 'AI Scooter is an AI pitch-practice coach. It is not the real Scooter, not a live human reviewer, not an investment committee, not an investment decision, and not a guarantee of funding, investment review, meetings, introductions, acceptance, or follow-up.';
@@ -151,6 +152,7 @@ export function validateAiResponseShape(raw, answers = {}) {
         script: spoken.text,
         scriptWordCount: countWords(spoken.text),
         scriptGuard: spoken.reason,
+        clipPlan: sanitizeClipPlan(raw?.clipPlan),
         editorialReviewSuggested: scriptNeedsEditorialReview(spoken.text, SCOOTER_MVP_V1_MEDIA_CONTRACT.scriptGuidance.final_summary.reviewAboveWords)
       },
       storyStrengthSignals: strengthResult.signals,

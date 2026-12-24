@@ -55,6 +55,9 @@ const aiRaw = {
 const aiShape = validateAiResponseShape(aiRaw, answers);
 assert.equal(aiShape.ok, true);
 assert.equal(aiShape.value.storyStrengthSignals.length, 6);
+// The model picks which recorded clips Scooter plays; ids it makes up (and the fixed ones) are dropped, never played.
+const clipShape = validateAiResponseShape({ ...aiRaw, clipPlan: ['nod', 'bogus-clip', 'welcome'] }, answers);
+assert.deepEqual(clipShape.value.finalScooterSummary.clipPlan, ['nod']);
 assert.ok(!JSON.stringify(aiShape.value).toLowerCase().includes('fundability score'));
 assert.ok(!JSON.stringify(aiShape.value).match(/score\s*[:=]\s*\d/i));
 

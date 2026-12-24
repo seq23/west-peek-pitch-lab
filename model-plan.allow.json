@@ -4,6 +4,7 @@
     { "glob": "src/server/ai/openaiProvider.mjs", "group": "B", "reason": "fallback for the same story card on the Pages project's own OPENAI_API_KEY, model from the OPENAI_MODEL secret; pending her ruling with the Gemini route above" },
     { "glob": "src/runtime/aiProcessors.mjs", "group": "D", "reason": "the one list of outside AI companies named on the trust copy: provider names and hostnames as data for the test that checks the copy against the code; it makes no model call" },
     { "glob": "config/env.registry.json", "group": "D", "reason": "env registry: names each variable's default model and base URL for the validators, calls nothing" },
+    { "glob": "tools/musetalk-sample/weights.json", "group": "D", "reason": "pinned weights list for the one-off internal MuseTalk sample: names a downloaded file by sha256, calls no model API" },
     { "glob": "tests/domain/*.mjs", "group": "D", "reason": "domain contract tests: stubbed fetch and fake keys for the router and providers" }
   ]
 }

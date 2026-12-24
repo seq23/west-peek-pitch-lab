@@ -32,6 +32,7 @@ const placeholderEnv = {
   AVATAR_PROVIDER: 'did',
   AVATAR_SECONDARY_PROVIDER: 'heygen',
   AVATAR_DYNAMIC_GENERATION_ENABLED: 'true',
+  AVATAR_PAID_VIDEO_ENABLED: 'true',
   AVATAR_RENDER_FINAL_SUMMARY_ONLY: 'false',
   AVATAR_MAX_SCRIPT_CHARS: '1200',
   AVATAR_MAX_VIDEO_SECONDS: '65',
@@ -101,21 +102,15 @@ assert.equal(result.body.degradedMode, true);
 const invalidAvatar = validateAvatarRequest({ moment: 'final_summary', text: 'x'.repeat(1201) }, placeholderEnv);
 assert.equal(invalidAvatar.ok, false, 'avatar script length cap must block oversize scripts');
 
+// Paid video never speaks in a stock voice: with only text (no audioUrl of Scooter's voice) D-ID is refused and never called.
 result = await renderScooterAvatar({
   env: { ...placeholderEnv, DID_API_KEY: 'base64-ish-key', DID_SOURCE_URL: 'https://example.com/scooter.png' },
   identity: approvedIdentity,
   body: { moment: 'final_summary', text: 'This summary is worth a short avatar render.' },
-  fetchImpl: async (url, init) => {
-    assert.match(String(url), /api\.d-id\.com\/talks/);
-    const body = JSON.parse(init.body);
-    assert.equal(body.source_url, 'https://example.com/scooter.png');
-    assert.equal(body.script.type, 'text');
-    return new Response(JSON.stringify({ id: 'did-talk-id', status: 'created' }), { status: 201, headers: { 'content-type': 'application/json' } });
-  }
+  fetchImpl: async () => { throw new Error('D-ID must not be called without Scooter audio'); }
 });
-assert.equal(result.httpStatus, 202, 'configured D-ID provider should queue avatar render');
-assert.equal(result.body.provider, 'did');
-assert.equal(result.body.providerResponse.id, 'did-talk-id');
+assert.equal(result.httpStatus, 503, 'D-ID without audioUrl must be refused');
+assert.ok(result.body.providerErrors.some((e) => e.error === 'did_audio_url_required'), 'refusal names the missing audio');
 
 result = await renderScooterAvatar({
   env: { ...placeholderEnv, DID_API_KEY: 'base64-ish-key', DID_SOURCE_URL: 'https://example.com/scooter.png' },
@@ -136,12 +131,14 @@ assert.equal(result.body.providerResponse.id, 'did-audio-talk-id');
 result = await renderScooterAvatar({
   env: { ...placeholderEnv, AVATAR_PROVIDER: 'did', DID_API_KEY: '', DID_SOURCE_URL: '', HEYGEN_API_KEY: 'heygen-key', HEYGEN_AVATAR_ID: 'heygen-avatar-id' },
   identity: approvedIdentity,
-  body: { moment: 'final_summary', text: 'This summary should fall back to HeyGen.' },
+  body: { moment: 'final_summary', audioUrl: 'https://example.com/generated/scooter-summary.mp3' },
   fetchImpl: async (url, init) => {
     assert.match(String(url), /api\.heygen\.com\/v3\/videos/);
     const body = JSON.parse(init.body);
     assert.equal(body.type, 'avatar');
     assert.equal(body.avatar_id, 'heygen-avatar-id');
+    assert.equal(body.audio_url, 'https://example.com/generated/scooter-summary.mp3');
+    assert.equal(body.script, undefined, 'HeyGen never gets text to speak in its own voice');
     return new Response(JSON.stringify({ data: { video_id: 'heygen-video-id', status: 'processing' } }), { status: 200, headers: { 'content-type': 'application/json' } });
   }
 });

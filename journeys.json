@@ -1,4 +1,9 @@
 {
-  "note": "Walk allow-list: third-party noise only, by name, with the reason beside it. No blanket ignore.",
-  "allow": []
+  "note": "Walk allow-list: noise only, by name, with the reason beside it. No blanket ignore.",
+  "allow": [
+    {
+      "match": "/api/avatar/loop/listen.mp4 Load request cancelled",
+      "reason": "WebKit cancels the in-flight Scooter loop download when the walk leaves a page (PR #32 call window). The file itself answers 200; a 4xx or 5xx on any loop file still fails the walk."
+    }
+  ]
 }

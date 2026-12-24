@@ -4,6 +4,7 @@ import { copyTextToClipboard, formatStoryCardForClipboard } from './clipboard.mj
 import { DISCLOSURE_COPY } from './disclaimerModel.mjs';
 import { SCOOTER_COMPANION_STATES, SCOOTER_MEDIA_MOMENTS } from './scooterJourneyModel.mjs';
 import { SCOOTER_MVP_V1_MEDIA_CONTRACT } from './scooterMediaContract.mjs';
+import { getCallWindow } from './callWindow.mjs';
 import { readSavedAiCard, REGENERATE_LABEL } from './savedStoryCard.mjs';
 
 const answersKey = 'west-peek-pitch-lab.phase3.answers.v1';
@@ -72,19 +73,46 @@ function renderAiCard(result) {
   const rows = [
     ['One-line pitch', card.oneLinePitch], ['Company summary', card.companySummary], ['Customer', card.customer], ['Problem', card.problem], ['Solution', card.solution], ['Proof / traction', card.proofTraction], ['Founder edge', card.founderEdge], ['Why now', card.whyNow], ['Biggest story gap', card.biggestStoryGap], ['Biggest objection', card.biggestObjection], ['Suggested next relationships', card.suggestedNextRelationships], ['Next steps', card.nextSteps]
   ];
-  return `<div class="card-status" data-ai-enhanced="true">AI-enhanced Founder Story Card · text ready</div><p class="phase-note">${escapeHtml(result.disclosure || DISCLOSURE_COPY.storyCard)}</p>${renderStoryStrengthSignals(result.storyStrengthSignals)}<div class="ai-scooter-final-summary" data-final-scooter-summary><h3>AI Scooter final summary</h3><p>${escapeHtml(finalSummary)}</p><p class="phase-note">Your written story is ready now. Scooter’s talking summary follows without blocking the card.</p></div><div data-avatar-lane class="boundary-card media-runway-card"><h3>AI Scooter final talking summary</h3><p data-avatar-status>Text coaching is ready. Scooter’s short personalized media summary is preparing as the non-blocking coaching moment.</p></div><div class="actions"><button type="button" class="button secondary" data-copy-ai-card>Copy Founder Story Card</button><span class="copy-status" data-ai-copy-status></span></div><div class="critique-panel"><h3>AI Scooter critique</h3><ul><li><strong>Clear:</strong> ${escapeHtml(result.critique.whatIsClear)}</li><li><strong>Confusing:</strong> ${escapeHtml(result.critique.whatIsConfusing)}</li><li><strong>Generic:</strong> ${escapeHtml(result.critique.whatSoundsGeneric)}</li><li><strong>Proof:</strong> ${escapeHtml(result.critique.needsStrongerProof)}</li><li><strong>Likely objection:</strong> ${escapeHtml(result.critique.likelyObjection)}</li><li><strong>Better story angle:</strong> ${escapeHtml(result.critique.betterStoryAngle)}</li><li><strong>Next question:</strong> ${escapeHtml(result.critique.suggestedNextQuestion)}</li></ul></div><div class="story-card-grid">${rows.map(([label,value])=>`<article class="story-card-section"><h3>${escapeHtml(label)}</h3><p>${escapeHtml(value)}</p></article>`).join('')}</div>`;
+  return `<div class="card-status" data-ai-enhanced="true">AI-enhanced Founder Story Card · text ready</div><p class="phase-note">${escapeHtml(result.disclosure || DISCLOSURE_COPY.storyCard)}</p>${renderStoryStrengthSignals(result.storyStrengthSignals)}<div class="ai-scooter-final-summary" data-final-scooter-summary><h3>AI Scooter final summary</h3><p>${escapeHtml(finalSummary)}</p><p class="phase-note">Your written story is ready now. Scooter’s talking summary follows without blocking the card.</p></div><div data-avatar-lane class="boundary-card media-runway-card"><h3>AI Scooter video reply</h3><ol class="clip-captions" data-clip-captions hidden></ol><p data-avatar-status aria-live="polite">Text coaching is ready. Scooter’s video reply is lining up.</p></div><div class="actions"><button type="button" class="button secondary" data-copy-ai-card>Copy Founder Story Card</button><span class="copy-status" data-ai-copy-status></span></div><div class="critique-panel"><h3>AI Scooter critique</h3><ul><li><strong>Clear:</strong> ${escapeHtml(result.critique.whatIsClear)}</li><li><strong>Confusing:</strong> ${escapeHtml(result.critique.whatIsConfusing)}</li><li><strong>Generic:</strong> ${escapeHtml(result.critique.whatSoundsGeneric)}</li><li><strong>Proof:</strong> ${escapeHtml(result.critique.needsStrongerProof)}</li><li><strong>Likely objection:</strong> ${escapeHtml(result.critique.likelyObjection)}</li><li><strong>Better story angle:</strong> ${escapeHtml(result.critique.betterStoryAngle)}</li><li><strong>Next question:</strong> ${escapeHtml(result.critique.suggestedNextQuestion)}</li></ul></div><div class="story-card-grid">${rows.map(([label,value])=>`<article class="story-card-section"><h3>${escapeHtml(label)}</h3><p>${escapeHtml(value)}</p></article>`).join('')}</div>`;
 }
 
+
+async function postJson(path, scriptId) {
+  const response = await paidPost(path, { scriptId });
+  let body = {};
+  try { body = await response.json(); } catch { body = {}; }
+  return { response, body };
+}
+
+// The verdict is his recorded clips, played in the call window one after another (the model that read the
+// pitch picked which ones). The founder-specific points are the written feedback beside it: a clip only says
+// its own generic line, shown as a caption. A missing clip is skipped; when none plays, the written feedback
+// is the whole reply and the note says so. Never a voice over his photo, never a fake video.
+const TEXT_ONLY_NOTE = 'The written feedback above is Scooter’s full reply. His video clips are not available right now.';
 async function requestAvatarLane(target, scriptId) {
   const status = target.querySelector('[data-avatar-status]');
+  const captions = target.querySelector('[data-clip-captions]');
   if (!status) return;
-  status.textContent = 'Preparing Scooter’s final talking summary…';
+  status.textContent = 'Scooter is lining up his video reply. The written feedback above is ready now.';
   try {
-    const response = await paidPost('/api/avatar/render', { scriptId });
-    const body = await response.json();
-    if (response.status === 202 || body.status === 'avatar_render_queued') status.textContent = 'Scooter’s final talking summary is queued. The text card remains usable now.';
-    else status.textContent = body.reason || body.message || 'Scooter media is unavailable right now. The text coaching remains ready.';
-  } catch { status.textContent = 'Scooter media is unavailable right now. The text coaching remains ready.'; }
+    const { body } = await postJson('/api/avatar/render', scriptId);
+    const clips = Array.isArray(body.clips) ? body.clips.filter((clip) => clip && typeof clip.url === 'string') : [];
+    const call = getCallWindow();
+    if (body.route !== 'recorded' || !clips.length || !call) { status.textContent = TEXT_ONLY_NOTE; return; }
+    call.root.scrollIntoView({ block: 'center', behavior: 'auto' });
+    // A caption is added only when its own clip starts, so a skipped clip never leaves a line he did not say.
+    const onClip = (url) => {
+      const clip = clips.find((item) => item.url === url);
+      if (!captions || !clip?.line) return;
+      captions.append(Object.assign(document.createElement('li'), { textContent: clip.line }));
+      captions.hidden = false;
+    };
+    const result = await call.play({ kind: 'verdict', clipUrls: clips.map((clip) => clip.url), onClip });
+    if (result === 'failed') { status.textContent = TEXT_ONLY_NOTE; return; }
+    status.textContent = result === 'needs_press'
+      ? 'Press Hear Scooter in the call window to play his video reply. The written feedback above has the specifics for your pitch.'
+      : 'This is an AI video of Scooter, recorded once and replayed. The written feedback above has the specifics for your pitch.';
+  } catch { status.textContent = TEXT_ONLY_NOTE; }
 }
 
 export function attachAiStoryCardControls() {

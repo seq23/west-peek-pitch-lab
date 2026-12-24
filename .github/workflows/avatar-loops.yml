@@ -1,0 +1,67 @@
+name: Avatar loops (one-time generator)
+
+# Makes Scooter's call-window loops ONCE, free, from his approved still: LivePortrait (KwaiVGI, pinned
+# commit) on GitHub's CPU runners, driven by short slices of a driving video. Nothing here is paid and no
+# paid API is called. Each job writes one candidate (mp4 + webm, both under 1.5 MB, a poster and a
+# contact sheet) as an artifact; a person looks at the sheets, picks one LISTEN and one TALK, and uploads
+# them to the pitch-lab-clips R2 bucket (see docs/AVATAR_PROVIDER_PLAN.md). It never runs on a schedule.
+# Manual runs only (workflow_dispatch): no pull request or push starts a video job (her hold, 23 Dec 2026).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LIVEPORTRAIT_COMMIT: 9b294b3d0536135442ea73cb01e6cb3ca7029dd3
+
+jobs:
+  loop:
+    name: loop ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # name | driving video (own = Scooter's approved driving video in this repo, else a LivePortrait example) | start s
+          - { name: talk-own-a,   drive: own,                                   start: 30 }
+          - { name: talk-own-b,   drive: own,                                   start: 64 }
+          - { name: talk-d10,     drive: assets/examples/driving/d10.mp4,       start: 2 }
+          - { name: talk-d20,     drive: assets/examples/driving/d20.mp4,       start: 1 }
+          - { name: listen-d9,    drive: assets/examples/driving/d9.mp4,        start: 11 }
+          - { name: listen-d19,   drive: assets/examples/driving/d19.mp4,       start: 0 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: ffmpeg (not on this runner image; the first run died with exit 127)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: LivePortrait at the pinned commit
+        run: |
+          git clone https://github.com/KwaiVGI/LivePortrait.git "$RUNNER_TEMP/lp"
+          git -C "$RUNNER_TEMP/lp" checkout "$LIVEPORTRAIT_COMMIT"
+      - name: Install CPU PyTorch and the face-only requirements
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch==2.3.0 torchvision==0.18.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r "$RUNNER_TEMP/lp/requirements_base.txt" onnxruntime==1.18.0 huggingface_hub requests
+      - name: Weights (face models only)
+        run: python tools/avatar-loops/get_weights.py "$RUNNER_TEMP/lp"
+      - name: Make the loop
+        env:
+          NAME: ${{ matrix.name }}
+          DRIVE: ${{ matrix.drive }}
+          START: ${{ matrix.start }}
+        run: |
+          if [ "$DRIVE" = own ]; then DRIVE_FILE="$GITHUB_WORKSPACE/public/assets/avatar/scooter-driving-video-source.mp4"; else DRIVE_FILE="$RUNNER_TEMP/lp/$DRIVE"; fi
+          bash tools/avatar-loops/make_loop.sh "$NAME" "$DRIVE_FILE" "$START" 4.5 \
+            public/assets/avatar/scooter-avatar-source.png "$RUNNER_TEMP/lp" "$GITHUB_WORKSPACE/out"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: loop-${{ matrix.name }}
+          path: out/
+          if-no-files-found: error

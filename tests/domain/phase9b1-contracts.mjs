@@ -15,7 +15,7 @@ assert.match(html, /Turn your startup story into a pitch people remember/);
 assert.match(html, /Make the story easier to repeat\./);
 assert.match(css, /--wp-orange: #f05a1a/);
 assert.match(css, /\.landing-hero/);
-assert.match(css, /\.scooter-stage-session\.is-compact/);
+assert.match(css, /\.scooter-stage-session\.is-minimized/);
 assert.match(css, /\.mobile-draft-trigger/);
 assert.match(doc, /westpeek\.ventures/);
 assert.match(doc, /westpeek\.live/);

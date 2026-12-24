@@ -25,7 +25,6 @@
 * { box-sizing: border-box; }
 html { min-height: 100%; background: var(--wp-paper); color: var(--wp-ink); scroll-behavior: smooth; scroll-padding-top: calc(var(--header-height) + 1rem); }
 /* A keyboard user tabbing to a control must land below the sticky Scooter dock (header + dock), never under it. */
-html:has(.scooter-stage-session.is-live) { scroll-padding-top: calc(var(--header-height) + 7.5rem); }
 body {
   margin: 0;
   min-height: 100%;
@@ -179,17 +178,11 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 }
 .scooter-stage-lobby { grid-template-columns: 1fr; align-self: stretch; min-height: 500px; }
 .scooter-stage-session { z-index: 35; width: min(var(--max), 100%); margin: 0 auto; min-height: 245px; transition: min-height 180ms ease, grid-template-columns 180ms ease; }
-/* The dock never changes size because of scrolling: a shrinking sticky panel collapses the layout under the
-   reader (CLS 0.35 and a 250 px scroll jump, measured 23 Dec 2026). Tablet and desktop open expanded and
-   scroll away like any section; once the founder taps Minimize it becomes a sticky compact bar. Phones
-   start compact from the first paint (CSS only) and open to full size only on a tap.
-   Sticky only once the page script has run (it adds is-live), so without the script the panel never
-   covers the form fields or the send button. */
-.scooter-stage-session.is-live.is-compact { position: sticky; top: calc(var(--header-height) + 0.75rem); }
-.scooter-stage-visual { position: relative; min-height: inherit; overflow: hidden; background: #0b0a09; }
-.scooter-stage-photo { width: 100%; height: 100%; min-height: inherit; object-fit: cover; object-position: center 18%; display: block; }
-.scooter-stage-presence { position: absolute; left: 0.85rem; right: 0.85rem; bottom: 0.85rem; display: flex; align-items: center; gap: 0.55rem; min-width: 0; padding: 0.65rem 0.75rem; border: 1px solid rgba(255,255,255,0.17); border-radius: 14px; background: rgba(0,0,0,0.62); backdrop-filter: blur(12px); font-size: 0.82rem; font-weight: 800; }
-.presence-name { flex: 0 0 auto; white-space: nowrap; }
+.scooter-stage-visual { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 0.4rem; padding: 0.6rem; overflow: hidden; background: #0b0a09; }
+.scooter-stage-photo { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; display: block; }
+/* The name label sits under the picture, never over his face (hostile walk, 23 Dec 2026). */
+.scooter-stage-presence { display: flex; align-items: center; gap: 0.45rem; min-width: 0; padding: 0 0.15rem; font-size: 0.76rem; font-weight: 800; color: rgba(255,255,255,0.88); }
+.scooter-stage-presence > span:not(.presence-dot):not(.presence-state):not(.presence-kind) { flex: 0 0 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .presence-dot { width: 0.58rem; height: 0.58rem; flex: 0 0 auto; border-radius: 50%; background: var(--wp-orange); box-shadow: 0 0 0 5px rgba(240,90,26,0.2); }
 .presence-state { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgba(255,255,255,0.7); font-weight: 650; }
 .scooter-stage-content { min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: clamp(1.2rem, 3vw, 2.4rem); }
@@ -199,15 +192,82 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 .scooter-transcript { margin: 0; padding: 0.85rem 1rem; border-left: 3px solid var(--wp-orange); background: rgba(255,255,255,0.06); }
 .scooter-boundary { margin-bottom: 0; font-size: 0.82rem; }
 .stage-toggle { align-self: flex-start; margin-top: 0.75rem; padding: 0.48rem 0.7rem; border: 1px solid var(--wp-dark-line); border-radius: 999px; background: rgba(255,255,255,0.07); color: var(--wp-white); font-weight: 800; cursor: pointer; }
-.scooter-stage-session.is-compact { grid-template-columns: 116px minmax(0, 1fr); min-height: 102px; }
-.scooter-stage-session.is-compact .scooter-stage-content { padding: 0.75rem 1rem; }
-.scooter-stage-session.is-compact .scooter-stage-content h2, .scooter-stage-session.is-compact .scooter-boundary, .scooter-stage-session.is-compact .scooter-stage-kicker { display: none; }
-.scooter-stage-session.is-compact .scooter-transcript { padding: 0.55rem 0.75rem; max-height: 3.3em; overflow: hidden; }
-.scooter-stage-session.is-compact .stage-toggle { margin-top: 0.45rem; font-size: 0.78rem; }
-/* the compact panel is 116px wide (96px on a phone, see below): the name stays whole on one line, the status text stays for screen readers only */
-.scooter-stage-session.is-compact .scooter-stage-presence { left: 0.4rem; right: 0.4rem; bottom: 0.4rem; gap: 0.35rem; padding: 0.3rem 0.45rem; font-size: 0.72rem; }
-.scooter-stage-session.is-compact .presence-dot { display: none; }
-.scooter-stage-session.is-compact .presence-state { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+/* Call window: a 16:9 frame, reserved before any video loads (no layout shift). Photo at the bottom, LISTEN loop over it
+   (always opaque), the moment video fades over both in 120 ms. The ring is a shadow, so it never moves the layout. */
+.call-window { position: relative; width: 100%; max-width: 640px; margin: 0 auto; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 16px; background: #0b0a09; box-shadow: 0 0 0 calc(var(--call-ring, 0) * 5px) rgba(240, 90, 26, 0.9); }
+.call-window > .call-photo, .call-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.call-moment { opacity: 0; transition: opacity 120ms linear; }
+.call-window.is-on-air .call-moment { opacity: 1; }
+.call-hear { position: absolute; top: 0.5rem; right: 0.5rem; min-height: 44px; padding: 0.4rem 0.9rem; border: 0; border-radius: 999px; background: var(--wp-orange); color: #fff; font-weight: 800; cursor: pointer; }
+.call-hear[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .call-moment { transition: none; } .call-window { box-shadow: none; } }
+
+/* Picture-in-picture Scooter (her ask 23 Dec 2026): minimizing turns the call window into a small square with his
+   face and three controls. It is position: fixed, so it follows the reader down the page; it snaps to a corner
+   (remembered for the visit) and moves out of the way of a focused field, a step heading or the main button. */
+/* The tile is always laid out at the bottom right. Every other corner is a transform (--pip-dx, --pip-dy) that the
+   script measures with data-measure, because a transform is not a layout shift and a moved top/left is (0.2 to 0.6). */
+.scooter-stage-session { --pip: 160px; --pip-gap: 12px; --pip-dx: 0px; --pip-dy: 0px; --pip-t: auto; --pip-l: auto; --pip-r: calc(var(--pip-gap) + env(safe-area-inset-right, 0px)); --pip-b: calc(var(--pip-gap) + env(safe-area-inset-bottom, 0px)); }
+.scooter-stage-session[data-measure="bl"] { --pip-r: auto; --pip-l: calc(var(--pip-gap) + env(safe-area-inset-left, 0px)); }
+.scooter-stage-session[data-measure="tr"] { --pip-b: auto; --pip-t: calc(var(--header-height) + var(--pip-gap)); }
+.scooter-stage-session[data-measure="tl"] { --pip-r: auto; --pip-b: auto; --pip-l: calc(var(--pip-gap) + env(safe-area-inset-left, 0px)); --pip-t: calc(var(--header-height) + var(--pip-gap)); }
+.scooter-stage-session[data-measure="mr"] { --pip-b: auto; --pip-t: calc(50vh - var(--pip) / 2); }
+.scooter-stage-session[data-measure="ml"] { --pip-r: auto; --pip-b: auto; --pip-l: calc(var(--pip-gap) + env(safe-area-inset-left, 0px)); --pip-t: calc(50vh - var(--pip) / 2); }
+.pip-controls, .pip-bubble, .pip-reopen { display: none; }
+.stage-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; }
+.greet-button { border-color: var(--wp-orange); }
+
+/* Tile: the minimized call. Wide screens: only after the founder minimizes. Phones: by default. */
+.scooter-stage-session.is-minimized { display: block; height: 0; min-height: 0; margin: 0 auto; padding: 0; overflow: visible; z-index: auto; border: 0; border-radius: 0; background: none; box-shadow: none; transition: none; }
+.scooter-stage-session.is-minimized .scooter-stage-content { display: none; }
+.scooter-stage-session.is-minimized .scooter-stage-visual { position: fixed; z-index: 60; top: var(--pip-t); right: var(--pip-r); bottom: var(--pip-b); left: var(--pip-l); width: var(--pip); height: var(--pip); min-height: 0; padding: 0; gap: 0; overflow: hidden; border: 1px solid rgba(255,255,255,0.28); border-radius: 14px; box-shadow: 0 8px 26px rgba(0,0,0,0.45); transform: translate(var(--pip-dx), var(--pip-dy)); touch-action: none; cursor: grab; }
+.scooter-stage-session.is-minimized .call-window { flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; max-width: none; margin: 0; aspect-ratio: auto; border-radius: 0; }
+.scooter-stage-session.is-minimized .call-window > .call-photo, .scooter-stage-session.is-minimized .call-video { object-position: center 22%; }
+.scooter-stage-session.is-minimized .scooter-stage-presence { display: none; }
+.scooter-stage-session.is-minimized .call-hear:not([hidden]) { top: 0; right: 0; bottom: 0; left: 0; min-height: 0; border-radius: 0; padding: 0 0.4rem; font-size: 0.78rem; }
+.scooter-stage-session.is-minimized:has(.call-hear:not([hidden])) .pip-controls { display: none; }
+.scooter-stage-session.is-minimized .pip-controls { display: block; }
+@media (max-width: 720px) {
+  .scooter-stage-session { --pip: 96px; }
+  .scooter-stage-session.is-open { grid-template-columns: 1fr; min-height: 0; }
+  .scooter-stage-session.is-open .scooter-stage-visual { min-height: 0; padding: 0.6rem; }
+  .scooter-stage-session:not(.is-open) { display: block; position: absolute; width: 0; height: 0; min-height: 0; margin: 0; padding: 0; overflow: visible; z-index: auto; border: 0; border-radius: 0; background: none; box-shadow: none; transition: none; }
+  .scooter-stage-session:not(.is-open) .scooter-stage-content { display: none; }
+  .scooter-stage-session:not(.is-open) .scooter-stage-visual { position: fixed; z-index: 60; top: var(--pip-t); right: var(--pip-r); bottom: var(--pip-b); left: var(--pip-l); width: var(--pip); height: var(--pip); min-height: 0; padding: 0; gap: 0; overflow: hidden; border: 1px solid rgba(255,255,255,0.28); border-radius: 14px; box-shadow: 0 8px 26px rgba(0,0,0,0.45); transform: translate(var(--pip-dx), var(--pip-dy)); touch-action: none; cursor: grab; }
+  .scooter-stage-session:not(.is-open) .call-window { flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; max-width: none; margin: 0; aspect-ratio: auto; border-radius: 0; }
+  .scooter-stage-session:not(.is-open) .call-window > .call-photo, .scooter-stage-session:not(.is-open) .call-video { object-position: center 22%; }
+  .scooter-stage-session:not(.is-open) .scooter-stage-presence { display: none; }
+  .scooter-stage-session:not(.is-open) .call-hear:not([hidden]) { top: 0; right: 0; bottom: 0; left: 0; min-height: 0; border-radius: 0; padding: 0 0.4rem; font-size: 0.78rem; }
+  .scooter-stage-session:not(.is-open):has(.call-hear:not([hidden])) .pip-controls { display: none; }
+  .scooter-stage-session:not(.is-open) .pip-controls { display: block; }
+  /* Until the page script has run there is no tile at all: its buttons would be dead and a fixed square would sit over the form. */
+  .scooter-stage-session:not(.is-open):not(.is-live) { display: none; }
+}
+.scooter-stage-session.is-closed .scooter-stage-visual { display: none; }
+/* Four 44 px hit areas, one in each corner of the tile; the visible disc is smaller so his face stays clear. */
+.pip-controls { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.pip-btn { position: absolute; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; border: 0; background: transparent; color: #fff; font-size: 0.8rem; line-height: 1; cursor: pointer; pointer-events: auto; }
+.pip-btn::before { content: ""; position: absolute; width: 28px; height: 28px; border-radius: 50%; background: rgba(11,10,9,0.62); box-shadow: 0 0 0 1px rgba(255,255,255,0.3); }
+.pip-btn > span { position: relative; }
+.pip-expand { top: 0; left: 0; }
+.pip-close { top: 0; right: 0; }
+.pip-mute { bottom: 0; left: 0; }
+.pip-greet { bottom: 0; right: 0; }
+.pip-btn:focus-visible, .pip-dismiss:focus-visible, .pip-reopen:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+/* The line he says at each step: beside the tile, short, and never in the way for long (it hides on a tap or after a few seconds). */
+.pip-bubble { position: fixed; z-index: 61; width: max-content; max-width: min(240px, calc(100vw - 24px)); max-height: 40vh; overflow-y: auto; padding: 0.55rem 2.6rem 0.55rem 0.75rem; border: 1px solid var(--wp-dark-line); border-radius: 14px; background: #1b1613; color: #fff; font-size: 0.88rem; line-height: 1.35; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+.pip-bubble:not([hidden]) { display: block; }
+.pip-bubble p { margin: 0; color: inherit; }
+.pip-dismiss { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: 0; background: transparent; color: #fff; font-size: 0.8rem; cursor: pointer; }
+.scooter-stage-session[data-corner="br"] .pip-bubble { right: calc(var(--pip-gap) + env(safe-area-inset-right, 0px)); bottom: calc(var(--pip-gap) + env(safe-area-inset-bottom, 0px) + var(--pip) + 8px); }
+.scooter-stage-session[data-corner="bl"] .pip-bubble { left: calc(var(--pip-gap) + env(safe-area-inset-left, 0px)); bottom: calc(var(--pip-gap) + env(safe-area-inset-bottom, 0px) + var(--pip) + 8px); }
+.scooter-stage-session[data-corner="tr"] .pip-bubble { right: calc(var(--pip-gap) + env(safe-area-inset-right, 0px)); top: calc(var(--header-height) + var(--pip-gap) + var(--pip) + 8px); }
+.scooter-stage-session[data-corner="tl"] .pip-bubble { left: calc(var(--pip-gap) + env(safe-area-inset-left, 0px)); top: calc(var(--header-height) + var(--pip-gap) + var(--pip) + 8px); }
+.scooter-stage-session[data-corner="mr"] .pip-bubble { right: calc(var(--pip-gap) + env(safe-area-inset-right, 0px) + var(--pip) + 8px); top: calc(50vh - var(--pip) / 2); }
+.scooter-stage-session[data-corner="ml"] .pip-bubble { left: calc(var(--pip-gap) + env(safe-area-inset-left, 0px) + var(--pip) + 8px); top: calc(50vh - var(--pip) / 2); }
+.pip-reopen { position: fixed; z-index: 60; top: var(--pip-t); right: var(--pip-r); bottom: var(--pip-b); left: var(--pip-l); min-height: 44px; padding: 0 1rem; border: 1px solid rgba(255,255,255,0.3); border-radius: 999px; background: #1b1613; color: #fff; font-weight: 800; cursor: pointer; box-shadow: 0 8px 22px rgba(0,0,0,0.4); }
+.pip-reopen:not([hidden]) { display: inline-flex; align-items: center; }
+@media (prefers-reduced-motion: reduce) { .pip-bubble, .pip-reopen { transition: none; } }
 
 /* Shared session */
 .session-shell { width: min(var(--max), 100%); margin: 0 auto; display: grid; gap: 1rem; }
@@ -404,22 +464,7 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
   .landing-actions .button { width: 100%; }
   .scooter-stage { border-radius: 22px; }
   .scooter-stage-lobby { min-height: 500px; grid-template-columns: 1fr; }
-  .scooter-stage-lobby .scooter-stage-visual { min-height: 320px; }
-  .scooter-stage-session { top: 0.5rem; grid-template-columns: 96px minmax(0,1fr); min-height: 96px; }
-  .scooter-stage-session .scooter-stage-content { padding: 0.7rem 0.85rem; }
-  .scooter-stage-session .scooter-stage-content h2, .scooter-stage-session .scooter-boundary, .scooter-stage-session .scooter-stage-kicker { display: none; }
-  .scooter-stage-session .scooter-transcript { max-height: 3.2em; overflow: hidden; padding: 0.45rem 0.65rem; font-size: 0.86rem; }
-  .scooter-stage-session .stage-toggle { margin-top: 0.35rem; font-size: 0.74rem; }
-  /* compact phone panel is 96px wide: the name stays whole on one line, the status text stays for screen readers only */
-  .scooter-stage-session:not(.is-expanded) .scooter-stage-presence { left: 0.4rem; right: 0.4rem; bottom: 0.4rem; gap: 0.35rem; padding: 0.3rem 0.45rem; font-size: 0.72rem; }
-  .scooter-stage-session:not(.is-expanded) .presence-dot { display: none; }
-  .scooter-stage-session:not(.is-expanded) .presence-state { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
-  .scooter-stage-session.is-live:not(.is-expanded) { position: sticky; top: 0.5rem; }
-  .scooter-stage-session.is-live.is-expanded { position: static; }
-  .scooter-stage-session.is-expanded { grid-template-columns: 1fr; min-height: 410px; }
-  .scooter-stage-session.is-expanded .scooter-stage-visual { min-height: 270px; }
-  .scooter-stage-session.is-expanded .scooter-stage-content h2, .scooter-stage-session.is-expanded .scooter-boundary, .scooter-stage-session.is-expanded .scooter-stage-kicker { display: block; }
-  .scooter-stage-session.is-expanded .scooter-transcript { max-height: none; }
+  .scooter-stage-lobby .scooter-stage-visual { min-height: 0; }
   .session-context-bar { grid-template-columns: 1fr; }
   .session-context-meta { justify-content: flex-start; }
   .session-context-bar > p { grid-column: auto; }
@@ -482,6 +527,9 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 
 .story-card-stage { min-width: 0; }
 
+/* Founder-story card: the captions under Scooter's video reply (one generic line per clip). */
+.clip-captions { margin: 0.4rem 0 0.6rem; padding-left: 1.2rem; color: var(--muted, inherit); }
+.clip-captions[hidden] { display: none; }
 /* Founder-network opt-in on the profile form (unticked by default; 44px tap target on a phone). */
 .profile-gate .network-opt-in { margin-top: 1rem; }
 .profile-gate .network-opt-in .checkbox-row { min-height: 44px; cursor: pointer; font-weight: 700; }
@@ -516,5 +564,10 @@ h3 { margin-bottom: 0.4rem; font-size: 1.06rem; }
 /* The story card is filled in from this browser after load. The panels under it wait (hidden, same place) until it has its final height, so nothing visible moves; a 3 s fallback shows them if the script never runs. */
 .story-review-layout:not(.is-ready) > :not(.story-card-stage) { visibility: hidden; animation: story-panels-fallback 0s linear 3s forwards; }
 @keyframes story-panels-fallback { to { visibility: visible; } }
+/* A loop that cannot load is hidden, so the photo shows (never a black or empty frame). */
+.call-window[data-call-loops="none"] .call-listen { display: none; }
+.presence-kind { color: rgba(255,255,255,0.6); white-space: nowrap; }
 /* The thank-you card is filled in from this browser after load and is far taller than its one-line placeholder. On a phone the footer used to drop down the page when it arrived (layout shift 0.117 at 390 px in the scroll walk), so the place is held. */
 @media (max-width: 720px) { [data-thank-you-status] { min-height: 28rem; } }
+/* The share form is filled in from this browser after load and is far taller than its one-line placeholder. The trust note under it waits (hidden, same place) until the form is in, so nothing visible moves; a 3 s fallback shows it if the script never runs. */
+body:has([data-share-boundary]:not([data-ready])) .session-trust-note { visibility: hidden; animation: story-panels-fallback 0s linear 3s forwards; }
