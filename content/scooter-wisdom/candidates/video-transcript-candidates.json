@@ -1,7 +1,7 @@
 [
   {
     "id": "video-7308759010239515950-1",
-    "title": "Tie the thing you want them to do straight to the outcome they care about.",
+    "title": "Be willing to have the hard conversations; your startup's success rides on it.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7308759010239515950 (machine transcript)",
@@ -11,13 +11,13 @@
     "wisdom_tier": "standard",
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
-    "topic": "hook",
-    "why": "A one-sentence opening claim that he repeats at the close: a hook and a bookend.",
+    "topic": "confidence",
+    "why": "Ties a founder's success to how willing they are to have difficult conversations.",
     "quote_text": "The success of your startup is directly correlated to the amount of difficult conversations you're willing to have.",
-    "principle": "Tie the thing you want them to do straight to the outcome they care about.",
+    "principle": "Be willing to have the hard conversations; your startup's success rides on it.",
     "runtime_text": "",
     "use_cases": [
-      "hook"
+      "confidence"
     ],
     "founder_stage_fit": [
       "general"
@@ -35,7 +35,7 @@
     ],
     "tone": "direct, encouraging, practical",
     "tags": [
-      "hook"
+      "confidence"
     ],
     "approved_by": "",
     "approved_at": "",
@@ -43,7 +43,7 @@
   },
   {
     "id": "video-7308759010239515950-2",
-    "title": "Know what you want from the room before you walk in, and do not trade it for win",
+    "title": "Start with your heart: know your true motive and stick to that goal.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7308759010239515950 (machine transcript)",
@@ -53,13 +53,13 @@
     "wisdom_tier": "standard",
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
-    "topic": "audience",
-    "why": "Gives a founder a way to prepare for hard questions without getting defensive.",
+    "topic": "other",
+    "why": "A check against anger, fear and arguing just to win.",
     "quote_text": "it's really important to start with your heart and go back and understand your true motivations. What do you really want to get out of this conversation? Stick to that goal and don't get sidetracked by anger, fear, and just this need for trying to win the argument.",
-    "principle": "Know what you want from the room before you walk in, and do not trade it for winning.",
+    "principle": "Start with your heart: know your true motive and stick to that goal.",
     "runtime_text": "",
     "use_cases": [
-      "audience"
+      "other"
     ],
     "founder_stage_fit": [
       "general"
@@ -77,7 +77,7 @@
     ],
     "tone": "direct, encouraging, practical",
     "tags": [
-      "audience"
+      "other"
     ],
     "approved_by": "",
     "approved_at": "",
@@ -85,7 +85,7 @@
   },
   {
     "id": "video-7308759010239515950-3",
-    "title": "Do not invent a motive for how the other side reacted.",
+    "title": "Do not make up a story about why someone did what they did.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7308759010239515950 (machine transcript)",
@@ -96,9 +96,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "audience",
-    "why": "Stops a founder from reading one tough question as rejection.",
+    "why": "Names the habit of deciding it was dislike, and says that is not really true.",
     "quote_text": "We love to create stories in our mind. They did this because they don't like me. They're just trying to get on my nerves. And truth be told, that's not really true.",
-    "principle": "Do not invent a motive for how the other side reacted.",
+    "principle": "Do not make up a story about why someone did what they did.",
     "runtime_text": "",
     "use_cases": [
       "audience"
@@ -127,7 +127,7 @@
   },
   {
     "id": "video-7308759010239515950-4",
-    "title": "Watch for defensiveness or silence, then step back and restore respect.",
+    "title": "If they get defensive or shut down, step back and restore safety and respect.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7308759010239515950 (machine transcript)",
@@ -138,9 +138,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "audience",
-    "why": "Two concrete signals for reading a room and what to do when they show.",
+    "why": "Two signals that a conversation is going downhill, and what to do about them.",
     "quote_text": "The best two ways that you can tell us [sic?] going downhill is someone starts to get defensive or they shut down completely. When you start to see this, it's important to take a step back and understand that someone's not feeling safe and you've got to restore safety and just respect in the conversation.",
-    "principle": "Watch for defensiveness or silence, then step back and restore respect.",
+    "principle": "If they get defensive or shut down, step back and restore safety and respect.",
     "runtime_text": "",
     "use_cases": [
       "audience"
@@ -169,7 +169,7 @@
   },
   {
     "id": "video-7322552774158208299-1",
-    "title": "Open a lesson with your own honest miss.",
+    "title": "Tell your own miss plainly, including how it felt.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7322552774158208299 (machine transcript)",
@@ -180,9 +180,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "storytelling",
-    "why": "Shows how he earns attention: a plain admission first, advice second.",
+    "why": "A founder story told with the miss, the feeling and the reason behind it.",
     "quote_text": "I was really bad at sending investor updates in my first startup. For some reason I had this weird anxiety, fear, lots of shame where I just didn't wanna update them because honestly the company wasn't doing amazing.",
-    "principle": "Open a lesson with your own honest miss.",
+    "principle": "Tell your own miss plainly, including how it felt.",
     "runtime_text": "",
     "use_cases": [
       "storytelling"
@@ -211,7 +211,7 @@
   },
   {
     "id": "video-7322552774158208299-2",
-    "title": "Investors can take bad news when they get it early.",
+    "title": "People can handle bad news if you give them time to deal with it.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7322552774158208299 (machine transcript)",
@@ -222,9 +222,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "audience",
-    "why": "Tells a founder not to hide the weak spot from the people judging them.",
+    "why": "Says not every update is expected to be positive, so bad news need not wait.",
     "quote_text": "people can actually handle bad news if you just give them enough time to deal with it. They're actually expecting it. They're not expecting every update to be positive.",
-    "principle": "Investors can take bad news when they get it early.",
+    "principle": "People can handle bad news if you give them time to deal with it.",
     "runtime_text": "",
     "use_cases": [
       "audience"
@@ -253,7 +253,7 @@
   },
   {
     "id": "video-7322552774158208299-3",
-    "title": "Say what is working and what is not, so the listener knows how to help.",
+    "title": "Include the bad and the good, so they know where to help you.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7322552774158208299 (machine transcript)",
@@ -264,9 +264,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "audience",
-    "why": "Turns a weakness into a specific opening for help.",
+    "why": "Turns a weak spot into a way for the listener to help.",
     "quote_text": "Put the bad things in there, put the good things in there so that they know where to help you.",
-    "principle": "Say what is working and what is not, so the listener knows how to help.",
+    "principle": "Include the bad and the good, so they know where to help you.",
     "runtime_text": "",
     "use_cases": [
       "audience"
@@ -295,7 +295,7 @@
   },
   {
     "id": "video-7326196639121689898-1",
-    "title": "Frame a big goal with one picture people remember (the saying is his early inves",
+    "title": "Aim for the home run, but take it one base at a time.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7326196639121689898 (machine transcript)",
@@ -305,13 +305,13 @@
     "wisdom_tier": "standard",
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
-    "topic": "storytelling",
-    "why": "Story-first opening: a remembered line, then what it meant.",
+    "topic": "other",
+    "why": "Opens with a remembered saying and says whose it was: an early investor's.",
     "quote_text": "Something that stuck with me when I was building my first company was this saying by my early investor. Let's get a home run, but one base at a time.",
-    "principle": "Frame a big goal with one picture people remember (the saying is his early investor's).",
+    "principle": "Aim for the home run, but take it one base at a time.",
     "runtime_text": "",
     "use_cases": [
-      "storytelling"
+      "other"
     ],
     "founder_stage_fit": [
       "general"
@@ -329,7 +329,7 @@
     ],
     "tone": "direct, encouraging, practical",
     "tags": [
-      "storytelling"
+      "other"
     ],
     "approved_by": "",
     "approved_at": "",
@@ -337,7 +337,7 @@
   },
   {
     "id": "video-7326196639121689898-2",
-    "title": "Show the big vision, then the next concrete step toward it.",
+    "title": "Think about the big win, then focus on how you get there step by step.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7326196639121689898 (machine transcript)",
@@ -347,13 +347,13 @@
     "wisdom_tier": "standard",
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
-    "topic": "pitching",
-    "why": "The shape of a good ask: ambition plus a believable path.",
+    "topic": "other",
+    "why": "Pairs a big ambition with attention to the path to it.",
     "quote_text": "Think about that home run, but then really laser in and think about how you're gonna get there one base at a time.",
-    "principle": "Show the big vision, then the next concrete step toward it.",
+    "principle": "Think about the big win, then focus on how you get there step by step.",
     "runtime_text": "",
     "use_cases": [
-      "pitching"
+      "other"
     ],
     "founder_stage_fit": [
       "general"
@@ -371,7 +371,7 @@
     ],
     "tone": "direct, encouraging, practical",
     "tags": [
-      "pitching"
+      "other"
     ],
     "approved_by": "",
     "approved_at": "",
@@ -379,7 +379,7 @@
   },
   {
     "id": "video-7342879423168859438-1",
-    "title": "Stop beating yourself up about timing; commit fully once you leap.",
+    "title": "Make the leap, and put it all into it.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7342879423168859438 (machine transcript)",
@@ -390,9 +390,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "confidence",
-    "why": "A steadying line for a founder who feels late.",
+    "why": "A short push for a founder waiting for the right time.",
     "quote_text": "make the leap and it'll it will be the right time and put it all into it.",
-    "principle": "Stop beating yourself up about timing; commit fully once you leap.",
+    "principle": "Make the leap, and put it all into it.",
     "runtime_text": "",
     "use_cases": [
       "confidence"
@@ -421,7 +421,7 @@
   },
   {
     "id": "video-7343736539224001835-1",
-    "title": "Do not let imagined worst cases decide for you.",
+    "title": "Lean in; do not be afraid of the disasters that might happen.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7343736539224001835 (machine transcript)",
@@ -432,9 +432,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "confidence",
-    "why": "Short, vivid line for stage nerves or fear of starting.",
+    "why": "A short, vivid line against fear of what could go wrong.",
     "quote_text": "Lean in don't be afraid of the potential catastrophic monsters.",
-    "principle": "Do not let imagined worst cases decide for you.",
+    "principle": "Lean in; do not be afraid of the disasters that might happen.",
     "runtime_text": "",
     "use_cases": [
       "confidence"
@@ -463,7 +463,7 @@
   },
   {
     "id": "video-7349939999279680811-1",
-    "title": "In a team meeting, a founder restates the vision at the start or the end.",
+    "title": "A founder should join the meeting and restate the vision, early or at the end.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7349939999279680811 (machine transcript)",
@@ -473,13 +473,13 @@
     "wisdom_tier": "standard",
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
-    "topic": "storytelling",
-    "why": "He is talking about all-team meetings, not investor pitches; keep that limit.",
+    "topic": "other",
+    "why": "Says who should repeat the vision, and when in a meeting.",
     "quote_text": "It's important for the CEO or one of the co-founders to be a part of that meeting, making sure that they're reiterating the vision, typically at the beginning or maybe even the end.",
-    "principle": "In a team meeting, a founder restates the vision at the start or the end.",
+    "principle": "A founder should join the meeting and restate the vision, early or at the end.",
     "runtime_text": "",
     "use_cases": [
-      "storytelling"
+      "other"
     ],
     "founder_stage_fit": [
       "general"
@@ -497,15 +497,15 @@
     ],
     "tone": "direct, encouraging, practical",
     "tags": [
-      "storytelling"
+      "other"
     ],
     "approved_by": "",
     "approved_at": "",
-    "notes": "Check the wording against the video before approving; [sic?] marks a likely mishearing."
+    "notes": "Check the wording against the video before approving; [sic?] marks a likely mishearing. In the video this is about all-team meetings, not investor pitches."
   },
   {
     "id": "video-7306131335943310634-1",
-    "title": "Example of how he opens: answer the worry, set the condition, then say why he kn",
+    "title": "Friends can build together, but have the key conversations before you start.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7306131335943310634 (machine transcript)",
@@ -515,13 +515,13 @@
     "wisdom_tier": "standard",
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
-    "topic": "hook",
-    "why": "A demonstrated opening (promise, catch, credibility), not advice about openings.",
+    "topic": "other",
+    "why": "Also a shape for an opening: it can work, here is the condition, I have done it.",
     "quote_text": "It's actually possible to work with friends on your next startup or your next business idea. But I think you should have these several conversations before you start. Take it from me, I've worked with friends before in the past",
-    "principle": "Example of how he opens: answer the worry, set the condition, then say why he knows.",
+    "principle": "Friends can build together, but have the key conversations before you start.",
     "runtime_text": "",
     "use_cases": [
-      "hook"
+      "other"
     ],
     "founder_stage_fit": [
       "general"
@@ -539,7 +539,7 @@
     ],
     "tone": "direct, encouraging, practical",
     "tags": [
-      "hook"
+      "other"
     ],
     "approved_by": "",
     "approved_at": "",
@@ -547,7 +547,7 @@
   },
   {
     "id": "video-7559606889563180301-1",
-    "title": "A past loss does not decide what you win next.",
+    "title": "Failure is not fatal; its lessons can help you win later.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7559606889563180301 (machine transcript)",
@@ -558,9 +558,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "confidence",
-    "why": "What to tell a founder carrying a bad pitch or a lost year.",
+    "why": "Something to tell a founder who is carrying a failure.",
     "quote_text": "Failure is not fatal. In fact, the lessons from that failure will hopefully help you win in those years.",
-    "principle": "A past loss does not decide what you win next.",
+    "principle": "Failure is not fatal; its lessons can help you win later.",
     "runtime_text": "",
     "use_cases": [
       "confidence"
@@ -589,7 +589,7 @@
   },
   {
     "id": "video-7572275843133656375-1",
-    "title": "Open with a question and answer it with one number.",
+    "title": "Pose a sharp question, then answer it with one number.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7572275843133656375 (machine transcript)",
@@ -600,9 +600,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "hook",
-    "why": "A model hook for a problem slide. The statistic is his citation and is not checked here.",
+    "why": "A question and a tiny percentage show a gap at once. The figure is not checked here.",
     "quote_text": "Coffee was discovered in Africa, how much of that money goes to the African people who discovered it, and according to the President of Uganda, less than 1%.",
-    "principle": "Open with a question and answer it with one number.",
+    "principle": "Pose a sharp question, then answer it with one number.",
     "runtime_text": "",
     "use_cases": [
       "hook"
@@ -631,7 +631,7 @@
   },
   {
     "id": "video-7572275843133656375-2",
-    "title": "Frame a meeting around the right people, time and context.",
+    "title": "Ask what happens when the right people meet at the right time and context.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7572275843133656375 (machine transcript)",
@@ -642,9 +642,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "audience",
-    "why": "His signature question, useful for thinking about who is in the room.",
+    "why": "A question he says he has always asked; it puts attention on who meets and when.",
     "quote_text": "I've always asked the question, what happens when the right people meet at the right time under the right context?",
-    "principle": "Frame a meeting around the right people, time and context.",
+    "principle": "Ask what happens when the right people meet at the right time and context.",
     "runtime_text": "",
     "use_cases": [
       "audience"
@@ -673,7 +673,7 @@
   },
   {
     "id": "video-7576101372836269367-1",
-    "title": "Make the ask while the window is open.",
+    "title": "Shoot your shot: make the ask before the chance is gone.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7576101372836269367 (machine transcript)",
@@ -684,9 +684,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "confidence",
-    "why": "A lived example of asking without waiting to feel ready.",
+    "why": "A lived example of making an ask before someone left town.",
     "quote_text": "I decided to shoot my shot and see if they'd be down to record a podcast episode before they left town.",
-    "principle": "Make the ask while the window is open.",
+    "principle": "Shoot your shot: make the ask before the chance is gone.",
     "runtime_text": "",
     "use_cases": [
       "confidence"
@@ -715,7 +715,7 @@
   },
   {
     "id": "video-7624350789191994637-1",
-    "title": "Keep working the process before it shows results.",
+    "title": "Keep going and stay disciplined, even when it does not seem to be working.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7624350789191994637 (machine transcript)",
@@ -726,9 +726,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "confidence",
-    "why": "Encouragement in his real cadence for a founder who is not seeing traction.",
+    "why": "Encouragement for a founder who does not see momentum yet.",
     "quote_text": "I just want to tell people keep going like the momentum is coming just like stay diligent stay disciplined like even when you don't think it's working that's when you continue to work it",
-    "principle": "Keep working the process before it shows results.",
+    "principle": "Keep going and stay disciplined, even when it does not seem to be working.",
     "runtime_text": "",
     "use_cases": [
       "confidence"
@@ -757,7 +757,7 @@
   },
   {
     "id": "video-7624350789191994637-2",
-    "title": "Pitching includes the follow-up.",
+    "title": "Send the sales email, do the follow-up, and stay disciplined.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7624350789191994637 (machine transcript)",
@@ -768,9 +768,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "pitching",
-    "why": "Three concrete actions after the pitch.",
+    "why": "Names concrete actions to keep repeating.",
     "quote_text": "send the call [sic?] send the sales email do the follow-up like just stay disciplined in the process man",
-    "principle": "Pitching includes the follow-up.",
+    "principle": "Send the sales email, do the follow-up, and stay disciplined.",
     "runtime_text": "",
     "use_cases": [
       "pitching"
@@ -799,7 +799,7 @@
   },
   {
     "id": "video-7626060462928432397-1",
-    "title": "Say the hard thing early.",
+    "title": "Say the hard thing early; delay can make it worse.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7626060462928432397 (machine transcript)",
@@ -810,9 +810,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "audience",
-    "why": "How to land bad news with an investor or partner.",
+    "why": "Gives the reason not to put off a hard message: early, it lands a little easier.",
     "quote_text": "sometimes the delay actually makes everything worse and if you just say it in the moment or as early as possible it actually helps you know land the hard thing a little bit easier than if you delay",
-    "principle": "Say the hard thing early.",
+    "principle": "Say the hard thing early; delay can make it worse.",
     "runtime_text": "",
     "use_cases": [
       "audience"
@@ -841,7 +841,7 @@
   },
   {
     "id": "video-7627930239208819982-1",
-    "title": "Open by naming what the listener secretly feels.",
+    "title": "Tell the listener they are not the only one.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7627930239208819982 (machine transcript)",
@@ -852,9 +852,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "hook",
-    "why": "Repetition as a hook: two short lines that stop the scroll.",
+    "why": "A short line said twice for weight.",
     "quote_text": "You aren't the only one. You truly are not the only one.",
-    "principle": "Open by naming what the listener secretly feels.",
+    "principle": "Tell the listener they are not the only one.",
     "runtime_text": "",
     "use_cases": [
       "hook"
@@ -883,7 +883,7 @@
   },
   {
     "id": "video-7627930239208819982-2",
-    "title": "Do not isolate; ask someone a few steps ahead.",
+    "title": "Do not isolate and try to figure your problems out alone.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7627930239208819982 (machine transcript)",
@@ -894,9 +894,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "confidence",
-    "why": "Pushes a nervous founder to get feedback before the big day.",
+    "why": "Speaks to a founder who feels they must solve it all by themselves.",
     "quote_text": "when we're going through problems a lot of times we try to like isolate and feel like we got to figure it out by ourselves and I'm like don't do that",
-    "principle": "Do not isolate; ask someone a few steps ahead.",
+    "principle": "Do not isolate and try to figure your problems out alone.",
     "runtime_text": "",
     "use_cases": [
       "confidence"
@@ -925,7 +925,7 @@
   },
   {
     "id": "video-7630583366135368974-1",
-    "title": "Confidence is trusting you will work it out, not that you are always right.",
+    "title": "Confidence is trusting you will figure it out, not that you are always right.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7630583366135368974 (machine transcript)",
@@ -936,9 +936,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "confidence",
-    "why": "An honest definition a founder can use when asked about risk.",
+    "why": "A plain definition a founder can use about hard decisions.",
     "quote_text": "it's not that I have confidence that I'm gonna make the right decision every time but I do have confidence that I'm gonna figure it out before it breaks",
-    "principle": "Confidence is trusting you will work it out, not that you are always right.",
+    "principle": "Confidence is trusting you will figure it out, not that you are always right.",
     "runtime_text": "",
     "use_cases": [
       "confidence"
@@ -967,7 +967,7 @@
   },
   {
     "id": "video-7681393419419143438-1",
-    "title": "Lead with the pattern you keep seeing, then the lesson.",
+    "title": "You teach people how to work with you.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7681393419419143438 (machine transcript)",
@@ -977,13 +977,13 @@
     "wisdom_tier": "standard",
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
-    "topic": "hook",
-    "why": "An opener that signals earned experience before the point lands.",
+    "topic": "audience",
+    "why": "Opens by naming a pattern seen again and again in business, then states it.",
     "quote_text": "One thing that keeps coming up time and time again in business, and it never fails, is that you teach people how to work with you",
-    "principle": "Lead with the pattern you keep seeing, then the lesson.",
+    "principle": "You teach people how to work with you.",
     "runtime_text": "",
     "use_cases": [
-      "hook"
+      "audience"
     ],
     "founder_stage_fit": [
       "general"
@@ -1001,7 +1001,7 @@
     ],
     "tone": "direct, encouraging, practical",
     "tags": [
-      "hook"
+      "audience"
     ],
     "approved_by": "",
     "approved_at": "",
@@ -1009,7 +1009,7 @@
   },
   {
     "id": "video-7284573144629644590-1",
-    "title": "When a plan fails, hold on to why you started.",
+    "title": "Keep the main thing the main thing: remember why you are doing this.",
     "contributor": "Scooter Taylor / West Peek team",
     "source_type": "transcript",
     "source_title": "TikTok video 7284573144629644590 (machine transcript)",
@@ -1020,9 +1020,9 @@
     "display_label": "AI Scooter coaching principle",
     "direct_quote_allowed": false,
     "topic": "other",
-    "why": "He is talking about a setback; the why is also the heart of a founder story.",
+    "why": "Brings a founder back to their why.",
     "quote_text": "try to keep, kind of continue to try to keep the main thing, the main thing, right? Like that's a super important piece of like truly, truly remember your why and like why you're doing things.",
-    "principle": "When a plan fails, hold on to why you started.",
+    "principle": "Keep the main thing the main thing: remember why you are doing this.",
     "runtime_text": "",
     "use_cases": [
       "other"
