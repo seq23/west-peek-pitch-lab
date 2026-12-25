@@ -71,4 +71,11 @@ function mockFetch(fishResult, elevenResult) {
   assert.equal(r.ok, false);
   assert.equal(m.calls.length, 1);
 }
+// 7. A failed Fish call is logged with the provider's status, even when ElevenLabs answers.
+{
+  const logged = []; const real = console.error;
+  console.error = (...args) => logged.push(args.join(' '));
+  try { await renderScooterVoice({ env, body, fetchImpl: mockFetch(() => new Response('no credit', { status: 402 }), audio).impl }); } finally { console.error = real; }
+  assert.match(logged.join('\n'), /fish audio failed.*402/, 'the Fish failure is logged');
+}
 console.log('voice fallback contracts passed');

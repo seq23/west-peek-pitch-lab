@@ -56,6 +56,7 @@ function renderShareForm(root, card) {
       founder: profile,
       consent: {
         shareWithWestPeek: data.get('shareWithWestPeek') === 'on',
+        networkOptOut: profile.networkOptIn === false,
         includeDeckFile: Boolean(deck.deck_provided) && data.get('includeDeckFile') === 'on',
         includePracticeVideo: data.get('includePracticeVideo') === 'on',
         consentVersion: 'pitch-lab-share-v1',

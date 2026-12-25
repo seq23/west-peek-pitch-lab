@@ -7,9 +7,6 @@ name: Site walk
 
 on:
   pull_request:
-    paths:
-      - 'tests/e2e/site-walk.spec.mjs'
-      - '.github/workflows/site-walk.yml'
   workflow_dispatch:
     inputs:
       base_url:

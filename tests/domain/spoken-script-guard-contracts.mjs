@@ -66,6 +66,9 @@ const good = 'Here is what I am hearing. Your customer is clear and the problem 
 const passed = await run(good);
 assert.equal(passed.body.finalScooterSummary.script, good, 'a clean script is kept word for word');
 assert.equal(passed.body.finalScooterSummary.scriptGuard, null);
+// A year range is not a phone number; a phone number next to one still is.
+assert.equal(guardSpokenScript('From 2023 - 2025 you grew steadily. Say that first.', answers).replaced, false, 'a year range is kept');
+assert.equal(guardSpokenScript('From 2023-2025 you grew. Call 555 123 4567 today.', answers).reason, 'link_or_contact');
 assert.equal(guardSpokenScript('', answers).text, SAFE_SPOKEN_FALLBACK, 'empty script becomes the fallback');
 assert.equal(guardSpokenScript(undefined, answers).replaced, true, 'undefined script becomes the fallback');
 assert.ok(!/example\.com|deposit|ignore/i.test(SAFE_SPOKEN_FALLBACK), 'the fallback holds no founder or injected text');

@@ -158,7 +158,10 @@ export async function guardPlainFormLead({ request, env = {}, nowMs = Date.now()
   const claimed = await claimSubmission(env, endpoint, submissionId);
   if (!claimed.ok) {
     const { status } = claimed.response;
-    if (status === 200 || status === 202) return refuse(status, '', { values, received: true });
+    if (status === 200 || status === 202) {
+      const stored = await claimed.response.clone().json().catch(() => null);
+      return refuse(status, '', { values, received: true, sheet: stored?.sheet });
+    }
     if (status === 409) return refuse(409, 'Your details are already being saved. Please press the button again in a minute to check.', { values });
     return down(submissionId, 'LIMITS_UNAVAILABLE');
   }
@@ -272,6 +275,7 @@ export function sanitizeShareBody(body) {
       shareWithWestPeek: c?.shareWithWestPeek === true,
       includeDeckFile: c?.includeDeckFile === true,
       includePracticeVideo: c?.includePracticeVideo === true,
+      networkOptOut: c?.networkOptOut === true,
       consentVersion: text(c?.consentVersion, 40),
       consentedAt: isoOrEmpty(c?.consentedAt),
       disclaimersAcknowledged: acks(c?.disclaimersAcknowledged, ACK_KEYS.share)

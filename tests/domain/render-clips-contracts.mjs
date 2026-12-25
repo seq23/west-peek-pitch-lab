@@ -1,7 +1,9 @@
 // The one-time clip batch (scripts/render-clips.mjs) never starts a render it cannot afford or price.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { checkBatch, selectClips, CAP_DOLLARS } from '../../scripts/render-clips.mjs';
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { checkBatch, selectClips, inR2, openLedger, renderJobs, CAP_DOLLARS } from '../../scripts/render-clips.mjs';
 
 const q = (dollars) => ({ id: 'x', seconds: 5, dollars });
 
@@ -22,5 +24,37 @@ assert.throws(() => selectClips({ ids: ['welcome', 'not-a-clip'] }), /unknown cl
 
 // The script never renders in a dry run: the HeyGen create call sits after the --run gate.
 const source = readFileSync(new URL('../../scripts/render-clips.mjs', import.meta.url), 'utf8');
-assert.ok(source.indexOf("if (!go) {") < source.indexOf("'/v3/models/avatars', { method: 'POST', body: job.payload }"), 'dry run returns before any paid create call');
+assert.ok(source.indexOf("if (!go) {") < source.indexOf('await renderJobs({\n    jobs'), 'dry run returns before any paid create call');
+
+// Only R2's own "no such key" means a clip is missing; any other failed read stops the run.
+const fails = (stderr) => () => { throw Object.assign(new Error('Command failed'), { stderr }); };
+assert.equal(inR2('welcome', tmpdir(), () => ''), true);
+assert.equal(inR2('welcome', tmpdir(), fails('✘ [ERROR] The specified key does not exist.')), false);
+for (const stderr of ['✘ [ERROR] Authentication error [code: 10000]', 'fetch failed', 'The specified bucket does not exist.', '']) {
+  assert.throws(() => inR2('welcome', tmpdir(), fails(stderr)), /nothing is rendered/, `an R2 read failing with "${stderr}" must not read as missing`);
+}
+
+// A paid render survives a poll timeout or a failed upload: the next run resumes it and never pays again.
+const ledgerFile = path.join(mkdtempSync(path.join(tmpdir(), 'ledger-test-')), 'pending.json');
+let creates = 0;
+const attempt = ({ status = 'completed', upload = async () => {}, download = async () => Buffer.from('mp4') } = {}) => renderJobs({
+  jobs: [{ clip: { id: 'welcome' }, payload: {} }],
+  ledger: openLedger(ledgerFile),
+  api: async (pathname, opts) => {
+    if (opts?.method === 'POST') { creates += 1; return { video_id: `vid-${creates}` }; }
+    return { status, video_url: 'https://video.test/x.mp4' };
+  },
+  download, upload, sleep: async () => {}, log: () => {}
+});
+await assert.rejects(attempt({ status: 'processing' }), /FAILED welcome: processing/);
+await assert.rejects(attempt({ download: async () => { throw new Error('video download -> 403'); } }), /403/);
+await assert.rejects(attempt({ upload: async () => { throw new Error('R2 put failed'); } }), /R2 put failed/);
+assert.equal(openLedger(ledgerFile).get('welcome'), 'vid-1', 'the paid video_id is kept until the clip is stored');
+await attempt();
+assert.equal(creates, 1, 'one paid render across a timeout, two failures and the resume');
+assert.equal(openLedger(ledgerFile).get('welcome'), undefined, 'a stored clip leaves the ledger');
+await assert.rejects(attempt({ status: 'failed' }), /FAILED welcome: failed/);
+assert.equal(openLedger(ledgerFile).get('welcome'), undefined, 'a render HeyGen says is dead may be started again');
+writeFileSync(ledgerFile, 'not json');
+assert.throws(() => openLedger(ledgerFile), /cannot be read/, 'a damaged ledger stops the run');
 console.log('render-clips contracts passed');

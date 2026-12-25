@@ -72,7 +72,7 @@ function sendRecord(rec) {
       }
       if (body?.ok === true || (response.status === 202 && body?.received === true)) {
         clearQueued(rec.id);
-        const status = { ok: true, received: true, reviewPending: body?.ok !== true, intakeId: body.intake_id || '', profileId: body.profile_id || '', reviewStatus: body.review_status || 'lead_captured', databaseWriteStatus: body.database_write_status || 'stored', capturedAt: new Date().toISOString() };
+        const status = { ok: true, received: true, reviewPending: body?.ok !== true || body?.sheet !== 'ok', intakeId: body.intake_id || '', profileId: body.profile_id || '', reviewStatus: body.review_status || 'lead_captured', databaseWriteStatus: body.database_write_status || 'stored', capturedAt: new Date().toISOString() };
         saveProfileCaptureStatus(status);
         return status;
       }

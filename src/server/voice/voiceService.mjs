@@ -159,7 +159,11 @@ export async function renderScooterVoice({ env = {}, body = {}, fetchImpl = fetc
     lastProvider = 'fish_audio';
     result = await callFish({ env, text, fetchImpl });
     provider = 'fish_audio';
-    if (!result.ok) lastStatus = result.providerStatus;
+    if (!result.ok) {
+      lastStatus = result.providerStatus;
+      // Said out loud: with the fallback answering, an empty Fish account would otherwise go unnoticed.
+      console.error('pitch lab fish audio failed', JSON.stringify({ providerStatus: lastStatus }));
+    }
   }
   const mayUseEleven = status.elevenLabsConfigured && (status.provider === 'elevenlabs' || status.fallbackProvider === 'elevenlabs');
   if ((!result || !result.ok) && mayUseEleven) {

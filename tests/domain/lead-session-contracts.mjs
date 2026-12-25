@@ -181,6 +181,12 @@ for (const [label, reply, queued] of [
   assert.match(text, /received your details/i); assert.doesNotMatch(text, /try again|not reached|in this browser/i);
   assert.equal(JSON.parse(storage.get(sync.STORAGE_PROFILE_CAPTURE_STATUS_KEY)).ok, true);
 }
+// 12b. Membership is claimed only when the server says the network sheet took the row.
+for (const [sheet, member] of [['ok', true], ['not_configured', false], ['failed', false]]) {
+  reset(plan4(), [{ status: 200, body: { ok: true, received: true, sheet } }]);
+  const text = sync.describeCaptureStatus(await sync.syncProfileCapture(profile));
+  assert.equal(/You are on the West Peek founder network/.test(text), member, `sheet ${sheet}: ${text}`);
+}
 // 13. A real failure says plainly that it has not reached West Peek and that it will be sent again.
 {
   reset(plan4(), [{ status: 503, body: { ok: false } }]);

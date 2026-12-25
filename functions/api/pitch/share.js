@@ -1,6 +1,6 @@
 import { addFounderToNetworkSheet } from '../../../src/server/network/siteFormIntakeClient.mjs';
 import { submitPitchLabShare } from '../../../src/server/network/networkOsClient.mjs';
-import { hasNetworkConsent } from '../../../src/server/network/networkConsent.mjs';
+import { hasNetworkConsent, revokeNetworkConsent } from '../../../src/server/network/networkConsent.mjs';
 import { guardLeadRequest, sanitizeShareBody } from '../../../src/server/security/leadCaptureGuard.mjs';
 
 function json(data, init = {}) {
@@ -19,7 +19,9 @@ export async function onRequestPost({ request, env }) {
   // person goes on it only if they ticked the founder-network box at the profile step (her legal call,
   // 23 Dec 2026). The box is checked on OUR side (a stored record for this email); a read that fails
   // counts as "did not tick", never as "ticked".
-  const onNetwork = await hasNetworkConsent(env, body.founder.email);
+  // A profile the founder has since saved with the box unticked (networkOptOut) withdraws an earlier yes.
+  if (body.consent.networkOptOut) await revokeNetworkConsent(env, body.founder.email);
+  const onNetwork = !body.consent.networkOptOut && await hasNetworkConsent(env, body.founder.email);
   const [result, sheet] = await Promise.all([
     submitPitchLabShare(body, env),
     onNetwork

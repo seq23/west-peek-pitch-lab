@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { installShiftObserver, scrollCheck } from '../helpers/scrollCheck.mjs';
+import { PHASE_2_ROUTES } from '../../src/runtime/phase2Routes.mjs';
 
 const VIEWPORTS = [
   { name: 'phone390', width: 390, height: 844, touch: true, full: true },
@@ -60,6 +61,8 @@ for (const viewport of VIEWPORTS) {
     const page = await context.newPage();
     const outside = []; const pageErrors = []; const results = [];
     const walkErrors = []; const hrefs = new Set(); let stepName = 'start';
+    const walked = new Set();
+    const pathOf = (url) => new URL(url, baseURL).pathname.replace(/(.)\/$/, '$1');
     const host = new URL(baseURL).hostname;
     page.on('pageerror', (e) => pageErrors.push(`${stepName}: ${String(e?.message || e)}`));
     page.on('console', (m) => { if (m.type() === 'error' && !allowed(m.text())) walkErrors.push(`WALK_ERROR ${stepName} console: ${m.text().slice(0, 200)}`); });
@@ -70,6 +73,7 @@ for (const viewport of VIEWPORTS) {
 
     const check = async (name) => {
       stepName = name;
+      walked.add(pathOf(page.url()));
       await page.evaluate(() => document.fonts?.ready);
       await page.waitForLoadState('networkidle').catch(() => {});
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
@@ -134,6 +138,11 @@ for (const viewport of VIEWPORTS) {
         if (await link.count()) { await link.scrollIntoViewIfNeeded(); await link.click(); await page.waitForLoadState('networkidle'); } else { await page.goto(href, { waitUntil: 'networkidle' }); }
         await check(label);
         await page.goto('/', { waitUntil: 'networkidle' });
+      }
+      // 7. every other page the site has: the list is the site's own, so a new page cannot be missed
+      for (const route of PHASE_2_ROUTES.filter((r) => !walked.has(pathOf(r)))) {
+        await page.goto(route, { waitUntil: 'networkidle' });
+        await check(`page-${route.replaceAll('/', '') || 'home'}`);
       }
     }
 

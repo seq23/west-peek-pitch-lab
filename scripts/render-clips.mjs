@@ -6,13 +6,16 @@
 //
 // Per clip: Fish audio (his existing voice clone) -> HeyGen Avatar 6 over his approved still
 // (POST /v3/models/avatars, audio and photo sent inline) -> poll GET /v3/models/videos/{id} -> R2 clips/<id>.mp4.
-// A clip already in R2 is skipped, so a second run never pays twice. Every price is HeyGen's own
+// A clip already in R2 is skipped. Only R2's own "key does not exist" counts as missing: any other failed read
+// stops the run. Each HeyGen video_id is written to the ledger (RENDER_LEDGER, default
+// ~/.cache/pitch-lab/render-clips-pending.json) before polling, so a timeout or failed upload is resumed by the
+// next run, never rendered and paid for again. Every price is HeyGen's own
 // POST /v3/pricing/estimate (read only) BEFORE anything is rendered, and the whole batch is refused if it
 // would pass the $25 cap or the wallet balance cannot be read or does not cover it.
 // Keys come from the vault (cd ~/GitHub/boss-os && npm run -s vault:run -- node <path>/render-clips.mjs ...).
 // Never prints a key or the voice id. Never enters a card: a $0 wallet stops the run.
-import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, renameSync } from 'node:fs';
+import { tmpdir, homedir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { CLIPS, clipKey } from '../src/server/avatar/clipLibrary.mjs';
@@ -69,8 +72,67 @@ function audioSeconds(buf, dir) {
   return Number(run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file]).trim());
 }
 
-function inR2(id, dir) {
-  try { run('npx', ['wrangler', 'r2', 'object', 'get', `pitch-lab-clips/${clipKey(id)}`, '--file', path.join(dir, 'exists.tmp'), '--remote']); return true; } catch { return false; }
+export function inR2(id, dir, exec = run) {
+  try {
+    exec('npx', ['wrangler', 'r2', 'object', 'get', `pitch-lab-clips/${clipKey(id)}`, '--file', path.join(dir, 'exists.tmp'), '--remote']);
+    return true;
+  } catch (error) {
+    // wrangler's own words for a missing object. Sign-in, network or tool failures must not read as "not there".
+    const output = `${error?.stderr || ''}${error?.stdout || ''}`;
+    if (output.includes('The specified key does not exist')) return false;
+    throw new Error(`could not check R2 for ${id}, so nothing is rendered: ${(output || String(error?.message || error)).trim().slice(-300)}`);
+  }
+}
+
+// Paid renders not yet safely in R2: { <clip id>: video_id }. A missing file is empty; an unreadable or
+// damaged one stops the run, because treating it as empty would pay for those renders again.
+export function openLedger(file) {
+  let entries = {};
+  try { entries = JSON.parse(readFileSync(file, 'utf8')); } catch (error) {
+    if (error.code !== 'ENOENT') throw new Error(`render ledger ${file} cannot be read: ${error.message}`);
+  }
+  const save = () => {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(`${file}.tmp`, `${JSON.stringify(entries, null, 1)}\n`);
+    renameSync(`${file}.tmp`, file);
+  };
+  return {
+    file,
+    get: (id) => entries[id],
+    set(id, videoId) { entries[id] = videoId; save(); },
+    remove(id) { delete entries[id]; save(); },
+    save
+  };
+}
+
+// Render (or resume) each job and store it. job: { clip, payload }; payload is unused for a resumed clip.
+export async function renderJobs({ jobs, ledger, api, download, upload, sleep, log = console.log }) {
+  ledger.save(); // prove the ledger can be written BEFORE anything is paid for
+  for (const job of jobs) {
+    const clipId = job.clip.id;
+    let id = ledger.get(clipId);
+    if (id) log(`  resuming ${clipId} (already paid for, video ${id})`);
+    else {
+      ({ video_id: id } = await api('/v3/models/avatars', { method: 'POST', body: job.payload }));
+      if (!id) throw new Error(`HeyGen returned no video_id for ${clipId}; check the HeyGen dashboard before running again`);
+      log(`  started ${clipId} (video ${id})`);
+      ledger.set(clipId, id);
+    }
+    let info = null;
+    for (let i = 0; i < 90; i += 1) {
+      await sleep(10_000);
+      info = await api(`/v3/models/videos/${id}`);
+      if (['completed', 'failed', 'cancelled'].includes(info.status)) break;
+    }
+    if (info?.status !== 'completed') {
+      // Only a render HeyGen says is dead may be started again. A slow one stays in the ledger.
+      if (['failed', 'cancelled'].includes(info?.status)) ledger.remove(clipId);
+      throw new Error(`FAILED ${clipId}: ${info?.status} ${info?.failure_code || ''} (video ${id}, ledger ${ledger.file})`.trim());
+    }
+    await upload(clipId, await download(info.video_url));
+    ledger.remove(clipId);
+    log(`  rendered and stored ${clipId}`);
+  }
 }
 
 function body(model, photoB64, audioBuf) {
@@ -93,9 +155,11 @@ async function main() {
   const photo = readFileSync(new URL('../public/assets/avatar/scooter-avatar-source.png', import.meta.url)).toString('base64');
 
   const todo = clips.filter((clip) => !inR2(clip.id, dir));
-  console.log(`${clips.length} clips selected, ${clips.length - todo.length} already in R2, ${todo.length} to render (${model}).`);
+  const ledger = openLedger(process.env.RENDER_LEDGER || path.join(homedir(), '.cache/pitch-lab/render-clips-pending.json'));
+  const pending = todo.filter((clip) => ledger.get(clip.id));
+  console.log(`${clips.length} clips selected, ${clips.length - todo.length} already in R2, ${pending.length} paid and waiting to be stored, ${todo.length - pending.length} to render (${model}).`);
   const jobs = [];
-  for (const clip of todo) {
+  for (const clip of todo.filter((c) => !ledger.get(c.id))) {
     const audio = await fishAudio(clip.line);
     const seconds = audioSeconds(audio, dir);
     const payload = body(model, photo, audio);
@@ -111,20 +175,22 @@ async function main() {
   if (!verdict.ok) { console.error(`REFUSED: ${verdict.reason}`); process.exit(2); }
   if (!go) { console.log('Dry run: nothing rendered. Add --run once the wallet is funded.'); return; }
 
-  for (const job of jobs) {
-    const { video_id: id } = await heygen('/v3/models/avatars', { method: 'POST', body: job.payload });
-    let info = null;
-    for (let i = 0; i < 90; i += 1) {
-      await new Promise((r) => setTimeout(r, 10_000));
-      info = await heygen(`/v3/models/videos/${id}`);
-      if (['completed', 'failed', 'cancelled'].includes(info.status)) break;
+  await renderJobs({
+    jobs: [...pending.map((clip) => ({ clip })), ...jobs],
+    ledger,
+    api: heygen,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    download: async (url) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`video download -> ${res.status}`);
+      return Buffer.from(await res.arrayBuffer());
+    },
+    upload: async (clipId, bytes) => {
+      const file = path.join(dir, `${clipId}.mp4`);
+      writeFileSync(file, bytes);
+      run('npx', ['wrangler', 'r2', 'object', 'put', `pitch-lab-clips/${clipKey(clipId)}`, '--file', file, '--content-type', 'video/mp4', '--remote']);
     }
-    if (info?.status !== 'completed') { console.error(`FAILED ${job.clip.id}: ${info?.status} ${info?.failure_code || ''}`); process.exit(3); }
-    const file = path.join(dir, `${job.clip.id}.mp4`);
-    writeFileSync(file, Buffer.from(await (await fetch(info.video_url)).arrayBuffer()));
-    run('npx', ['wrangler', 'r2', 'object', 'put', `pitch-lab-clips/${clipKey(job.clip.id)}`, '--file', file, '--content-type', 'video/mp4', '--remote']);
-    console.log(`  rendered and stored ${job.clip.id}`);
-  }
+  });
 }
 
 if (process.argv[1] && process.argv[1].endsWith('render-clips.mjs')) main().catch((e) => { console.error(`STOPPED: ${e.message}`); process.exit(1); });
