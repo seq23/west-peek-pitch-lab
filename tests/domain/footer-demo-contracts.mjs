@@ -1,7 +1,7 @@
 // Guard for the footer and the silent demo (panel decisions 2026-12-23):
 // 1. every page's footer carries the six policy links, the four-part disclosure and the community links,
 //    and none of the retired claims (westpeek.ventures, "invest", "5,000+", "West Peek pitch competition");
-// 2. the footer no longer carries the hidden contract-anchor span;
+// 2. the footer keeps the hidden contract-anchor span with the locked AI disclosure;
 // 3. the demo (hero link, section, how-it-works video) exists ONLY with a complete manifest on disk,
 //    is muted, inline, never preloaded, and has a text alternative (steps list + aria-label);
 // 4. a manifest that names a missing file renders nothing (no 404 video).

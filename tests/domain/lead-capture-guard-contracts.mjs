@@ -509,6 +509,27 @@ const SUB = 'abcd1234abcd1234abcd1234abcd1234';
   resetMemoryStore(); alarm.mailer.length = 0;
 }
 
+// 15c. A later untick takes an earlier tick back: the next share adds nobody to the sheet.
+{
+  resetMemoryStore();
+  const person = { ...founder, email: 'test-untick@example.com' };
+  const sheetFor = async (mod, path, body) => {
+    const who = visitor(); const token = await newToken(who); upstream.sheet.length = 0;
+    const r = await post(mod, path, body, who, { token });
+    assert.equal(r.status, 200, r.text);
+    return upstream.sheet.length;
+  };
+  const tick = () => sheetFor(profile, '/api/pitch/profile-capture', profileBody({ founder: person }));
+  const shareAs = (extra = {}) => sheetFor(share, '/api/pitch/share', shareBody({ founder: person, consent: { ...consentShare, ...extra } }));
+  assert.equal(await tick(), 1);
+  assert.equal(await shareAs(), 1, 'ticked: the share reaches the sheet');
+  assert.equal(await shareAs({ networkOptOut: true }), 0, 'shared after unticking: no sheet row');
+  assert.equal(await shareAs(), 0, 'and the old yes is gone');
+  assert.equal(await tick(), 1);
+  assert.equal(await sheetFor(profile, '/api/pitch/profile-capture', profileBody({ founder: person, consent: { ...consentProfile, networkOptIn: false } })), 0);
+  assert.equal(await shareAs(), 0, 'told "not on the network": a later share adds nobody');
+}
+
 // 16. Method guard unchanged.
 assert.equal((await profile.onRequest()).status, 405);
 

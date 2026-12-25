@@ -153,4 +153,11 @@ for (const b of inDark) {
 }
 for (const r of inMedia) assert.ok(!/(^|;|\s)(background|color|border-color):/.test(r.body) || !/\.(button|final-cta|camera-room-shell|site-footer|diagram-stage|primary)(?![\w-])/.test(r.sel), `no @media rule recolours a button or dark panel: ${r.sel}`);
 
+// The browser walks must be gates: they start on every PR (the scroll walk on main too), the scroll walk takes its
+// page list from the site's own route list, and the site walk asserts what it finds.
+const repoFile = (name) => fs.readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
+assert.doesNotMatch(repoFile('.github/workflows/site-walk.yml'), /^\s+paths(-ignore)?:/m, 'site walk runs on every PR, not only when its own files change');
+assert.match(repoFile('.github/workflows/scroll-walk.yml'), /\n  push:\n    branches:\n      - main\n/, 'scroll walk runs on main');
+assert.match(repoFile('tests/e2e/scroll-journey.spec.mjs'), /PHASE_2_ROUTES\.filter/, 'scroll walk covers every route the journey did not reach');
+for (const gate of [/expect\(faults, 'page faults'\)\.toEqual\(\[\]\)/, /expect\(dead, 'dead internal links'\)\.toEqual\(\[\]\)/]) assert.match(repoFile('tests/e2e/site-walk.spec.mjs'), gate, 'site walk fails on what it finds');
 console.log('site walk fix contracts: ok');

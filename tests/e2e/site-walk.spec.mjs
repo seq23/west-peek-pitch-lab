@@ -8,7 +8,7 @@
 // Docs: https://playwright.dev/docs/api/class-page (route, emulateMedia, screenshot), https://playwright.dev/docs/emulation
 import fs from 'node:fs';
 import path from 'node:path';
-import { test } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
 const ROUTES = ['/', '/how-it-works/', '/practice/', '/story-card/', '/share/', '/thank-you/', '/privacy/', '/terms/', '/ai-disclosure/', '/founder-network-notice/', '/data-consent/', '/contact/', '/delete-my-info/'];
 const VIEWPORTS = [
@@ -50,6 +50,14 @@ async function stubWrites(page) {
     const url = request.url();
     if (/challenges\.cloudflare\.com/.test(url)) return route.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.turnstile={render(h,o){if(o&&o.callback)setTimeout(()=>o.callback("t"),0);return "w"},reset(){},getResponse(){return "t"}};' });
     if (method !== 'GET' && method !== 'HEAD') return route.fulfill({ status: 202, contentType: 'application/json', body: '{"ok":true,"stubbed":true}' });
+    // The local preview has no Pages Functions, so its /api/* reads would all answer 503. A walk of a real
+    // deploy is never stubbed here: there a failing /api/* read is a finding.
+    const { hostname, pathname } = new URL(url);
+    if (/^(127\.0\.0\.1|localhost)$/.test(hostname) && pathname.startsWith('/api/')) {
+      if (pathname.startsWith('/api/avatar/loop/')) return route.fulfill({ status: 200, contentType: pathname.endsWith('.jpg') ? 'image/jpeg' : pathname.endsWith('.mp4') ? 'video/mp4' : 'video/webm', body: '' });
+      if (pathname.startsWith('/api/call/moment/')) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"route":"none"}' });
+      if (pathname === '/api/session') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'session_ready', sessionToken: 'test-session-token', turnstileSiteKey: 'test-site-key', expiresAt: new Date(Date.now() + 3_600_000).toISOString() }) });
+    }
     return route.continue();
   });
 }
@@ -141,7 +149,8 @@ for (const scheme of SCHEMES) {
 }
 
 // Every internal link found on every page must answer (200 after redirects); a dead link is a dead end.
-test('every internal link resolves', async ({ request, baseURL }) => {
+// Then the walk fails on anything it saw: it is a gate, not only a report.
+test('every internal link resolves and no page has a fault', async ({ request, baseURL }) => {
   const hrefs = new Set();
   for (const r of report) for (const h of r.info.links) if (h.startsWith('/') && !h.startsWith('//')) hrefs.add(h.split('#')[0] || '/');
   const dead = [];
@@ -150,4 +159,16 @@ test('every internal link resolves', async ({ request, baseURL }) => {
     if (response.status() >= 400) dead.push(`${href} ${response.status()}`);
   }
   report.push({ route: 'LINKS', viewport: 'all', scheme: 'all', status: 200, pageErrors: [], consoleErrors: [], failedRequests: dead, info: { title: '', h1: ['links'], description: '', scrollWidth: 0, clientWidth: 0, wide: [], small: [], brokenImages: [], noAlt: [], unlabelled: [], links: [] }, internalHits: [] });
+
+  const pages = report.filter((r) => r.route !== 'LINKS');
+  expect(pages.length, 'every page at every size and colour scheme was walked').toBe(ROUTES.length * VIEWPORTS.length * SCHEMES.length);
+  const faults = pages.flatMap((r) => [
+    ...(r.status >= 400 || !r.status ? [`status ${r.status}`] : []),
+    ...r.pageErrors.map((e) => `page error ${e}`),
+    ...r.failedRequests.map((e) => `failed request ${e}`),
+    ...r.info.brokenImages.map((e) => `broken image ${e}`),
+    ...(r.info.scrollWidth > r.info.clientWidth + 1 ? [`sideways scroll ${r.info.scrollWidth}>${r.info.clientWidth} ${r.info.wide.join('; ')}`] : [])
+  ].map((fault) => `${r.route} ${r.viewport}/${r.scheme}: ${fault}`));
+  expect(faults, 'page faults').toEqual([]);
+  expect(dead, 'dead internal links').toEqual([]);
 });

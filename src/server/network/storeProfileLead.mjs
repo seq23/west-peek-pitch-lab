@@ -5,7 +5,7 @@
 import { addFounderToNetworkSheet } from './siteFormIntakeClient.mjs';
 import { submitPitchLabProfileLead } from './networkOsClient.mjs';
 import { settleSubmission } from '../security/leadCaptureGuard.mjs';
-import { consentIsExplicit, recordNetworkConsent } from './networkConsent.mjs';
+import { consentIsExplicit, recordNetworkConsent, revokeNetworkConsent } from './networkConsent.mjs';
 
 const NOT_SAVED = 'We could not save your details yet. They are kept in this browser and will be sent again.';
 
@@ -16,6 +16,8 @@ export async function storeProfileLead({ body, env, claim, context = 'Captured a
   // to West Peek, unless they ticked the box. The flag comes from the request, so a caller can lie:
   // a missing, forged or old-wording flag changes nothing and sends nothing.
   if (!consentIsExplicit(body?.consent)) {
+    // They are told "You are not on the network", so an earlier yes must not add them later.
+    await revokeNetworkConsent(env, body?.founder?.email);
     await settleSubmission(claim, { stored: false });
     return { status: 200, answer: { ...NOT_ADDED_ANSWER } };
   }

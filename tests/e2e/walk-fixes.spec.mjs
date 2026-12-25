@@ -113,6 +113,24 @@ for (const viewport of VIEWPORTS) {
         await noSideways(page);
       });
 
+      // A founder who has unticked the founder-network box tells the share route, so an earlier yes is withdrawn.
+      test('/share: the payload says when the founder unticked the founder-network box', async ({ page }) => {
+        for (const [networkOptIn, expected] of [[false, true], [true, false]]) {
+          const tab = await page.context().newPage();
+          let sent;
+          await open(tab, {
+            route: '/share',
+            seed: { [K.profile]: { ...PROFILE, networkOptIn }, [K.answers]: ANSWERS, [K.card]: AI_CARD('Share me.') },
+            stubs: { '/api/pitch/share': (route) => { sent = route.request().postDataJSON(); return json({ ok: true })(route); } }
+          });
+          await tab.locator('input[name="shareWithWestPeek"]').check();
+          await tab.locator('[data-share-submit]').click();
+          await expect(tab.locator('[data-share-result]')).toContainText('Your Founder Story Card is with West Peek');
+          expect(sent.consent.networkOptOut).toBe(expected);
+          await tab.close();
+        }
+      });
+
       test('/share: no deck box without a deck, no "upload storage" talk, failure is plain and retryable, success has no codes', async ({ page }) => {
         let calls = 0;
         await open(page, {

@@ -2,7 +2,7 @@
 //   npm run build && node scripts/record-demo.mjs
 // Inputs : DEMO_CARD  (default tests/fixtures/demo-story-card.json) a REAL Founder Story Card generated
 //                     for the sample founder. The recorder never invents card text.
-// Outputs: DEMO_OUT   (default public/assets/demo) demo-phone.mp4, demo-tablet.mp4, two WebP posters,
+// Outputs: DEMO_OUT   (default public/assets/demo) demo-phone.mp4, demo-tablet.mp4, two JPEG posters,
 //          demo-contact-sheet.png and demo-manifest.json (the site shows the demo only when this exists).
 // Named stops: DEMO_CARD_MISSING, DEMO_EXTERNAL_REQUEST, DEMO_TOO_BIG, DEMO_NO_FFMPEG.
 // Safety: every /api/** call is stubbed (share is never called) and any request off localhost aborts the run.

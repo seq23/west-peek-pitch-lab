@@ -41,6 +41,17 @@ export async function recordNetworkConsent(env, email, { at = new Date().toISOSt
   }
 }
 
+// The person has now said no (submitted or shared with the box unticked): a stored yes stops counting.
+// It can only ever take a yes away, so it is safe to call for any caller.
+export async function revokeNetworkConsent(env, email, { at = new Date().toISOString() } = {}) {
+  if (!(await hasNetworkConsent(env, email))) return;
+  try {
+    await kvOf(env).put(await keyFor(email), JSON.stringify({ optIn: false, version: NETWORK_OPT_IN_VERSION, at }));
+  } catch {
+    console.error('pitch lab network consent not withdrawn');
+  }
+}
+
 // True only for a stored yes to the current wording. Any failure to read is "no".
 export async function hasNetworkConsent(env, email) {
   const kv = kvOf(env);

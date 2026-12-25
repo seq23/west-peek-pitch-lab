@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createPlainFormHarness, FOUNDER } from '../helpers/plainFormHarness.mjs';
 import { onRequestPost } from '../../functions/practice/index.js';
 import * as route from '../../functions/practice/index.js';
+import { hasNetworkConsent } from '../../src/server/network/networkConsent.mjs';
 
 const H = createPlainFormHarness();
 console.error = () => {}; // the refusals below log on purpose
@@ -125,6 +126,27 @@ H.reset();
 const failingConsent = { ...H.env, PITCH_LAB_LIMITS: { get: H.env.PITCH_LAB_LIMITS.get, delete: H.env.PITCH_LAB_LIMITS.delete, put: async (k, v) => { if (String(k).includes('netconsent')) throw new Error('kv down'); return H.env.PITCH_LAB_LIMITS.put(k, v); } } };
 r = await submit({ ...FOUNDER, email: 'consentdown@example.com' }, { env: failingConsent });
 assert.equal(r.status, 503, 'consent store down: refused'); assert.ok(!saved(r)); assert.equal(H.sheet.length, 0, 'consent store down: not added to the sheet');
+// 6e. An unticked resubmit takes an earlier yes back.
+H.reset();
+const leaver = { ...FOUNDER, email: 'leaver@example.com' };
+assert.ok(saved(await submit(leaver)));
+assert.equal(await hasNetworkConsent(H.env, leaver.email), true);
+const { network_opt_in: _leaving, ...leaverUnticked } = leaver;
+await submit(leaverUnticked);
+assert.equal(await hasNetworkConsent(H.env, leaver.email), false, 'unticked: the stored yes no longer counts');
+// 6f. "On the founder network" only when the sheet row was written; otherwise received, to be reviewed,
+// on the first answer and on a refresh of the same submission.
+H.reset();
+const { WP_NETWORK_OS_INTAKE_URL: _url, ...noSheet } = H.env;
+for (const attempt of ['first', 'refresh']) {
+  r = await submit({ ...FOUNDER, email: 'nosheet@example.com' }, { env: noSheet });
+  assert.ok(saved(r), attempt); assert.doesNotMatch(r.html, /You are on the founder network/, `${attempt}: no sheet row, no membership claim`);
+  assert.match(r.html, /West Peek will review them/);
+}
+for (const attempt of ['first', 'refresh']) {
+  r = await submit({ ...FOUNDER, email: 'onsheet@example.com' });
+  assert.match(r.html, /You are on the founder network/, `${attempt}: sheet row written`);
+}
 // 7. GET stays the static page: only POST is exported.
 assert.deepEqual(Object.keys(route), ['onRequestPost']);
 

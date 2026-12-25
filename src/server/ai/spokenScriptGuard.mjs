@@ -21,6 +21,8 @@ export const MAX_COPIED_RUN_WORDS = 12;
 export const MAX_SPOKEN_WORDS = Math.ceil(SCOOTER_MVP_V1_MEDIA_CONTRACT.scriptGuidance.final_summary.reviewAboveWords * 1.25);
 
 const LINK_OR_CONTACT = /https?:\/\/|www\.|\b[\w.+-]+@[\w-]+\.[a-z]{2,}\b|\b[a-z0-9-]+\.(?:com|net|org|io|co|ai|app|dev|xyz|ly|me|us|info|biz|site|link|gl)\b|\+?\d[\d\s().-]{8,}\d/i;
+// "2023 - 2025" has the shape the phone rule looks for; year ranges are taken out before that check only.
+const YEAR_RANGE = /\b(?:19|20)\d\d ?[-\u2013] ?(?:19|20)\d\d\b/g;
 const MARKUP = /[<>{}]|```|\[[^\]]*\]\(/;
 
 function words(text) {
@@ -42,7 +44,7 @@ export function guardSpokenScript(script, answers = {}) {
   const refuse = (reason) => ({ text: SAFE_SPOKEN_FALLBACK, replaced: true, reason });
   if (!text) return refuse('empty');
   if (countWords(text) > MAX_SPOKEN_WORDS) return refuse('too_long');
-  if (LINK_OR_CONTACT.test(text)) return refuse('link_or_contact');
+  if (LINK_OR_CONTACT.test(text.replace(YEAR_RANGE, ' '))) return refuse('link_or_contact');
   if (MARKUP.test(text)) return refuse('markup');
   const scriptWords = words(text);
   for (const value of Object.values(answers || {})) {
