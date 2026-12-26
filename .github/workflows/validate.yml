@@ -82,8 +82,8 @@ jobs:
       - name: Install the WebKit browser (iPhone engine)
         run: npx playwright install --with-deps webkit
 
-      - name: Walk the practice steps on an iPhone 14 in WebKit
-        run: npx playwright test tests/e2e/practice-step-scroll.spec.mjs --project=phone-webkit
+      - name: Walk the practice steps, the card review and the clip lane on an iPhone 14 in WebKit
+        run: npx playwright test tests/e2e/practice-step-scroll.spec.mjs tests/e2e/review-and-clips.spec.mjs --project=phone-webkit
         env:
           CI: 'true'
 
@@ -110,7 +110,7 @@ jobs:
       - name: Install the Chromium browser
         run: npx playwright install --with-deps chromium
 
-      - name: Walk the fixed pages at 320 and 390 px, light and dark
-        run: npx playwright test tests/e2e/walk-fixes.spec.mjs --project=desktop-chromium
+      - name: Walk the fixed pages, the card review and the clip lane
+        run: npx playwright test tests/e2e/walk-fixes.spec.mjs tests/e2e/review-and-clips.spec.mjs --project=desktop-chromium
         env:
           CI: 'true'

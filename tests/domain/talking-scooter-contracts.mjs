@@ -136,6 +136,21 @@ function providers({ fish = 'ok', eleven = 'ok' } = {}) {
   const nothing = await renderScooterAvatar({ env: { ...paidKeys }, body: { moment: 'final_summary', text: BODY.text }, fetchImpl: p.fetchImpl });
   assert.equal(nothing.ok, false); assert.equal(nothing.httpStatus, 503); assert.equal(nothing.body.avatarReady, false);
   assert.deepEqual(p.calls.other, []);
+  // The paid-video length limits never hide a recorded clip: a clip does not speak the text. Live on 26 Dec 2026
+  // the limits (40 s, 700 characters) refused every summary over 100 words, so the page said no clips existed.
+  const tight = { PL_CLIPS: bucket, AVATAR_MAX_VIDEO_SECONDS: '40', AVATAR_MAX_SCRIPT_CHARS: '700' };
+  const longText = Array.from({ length: 134 }, (_, i) => `word${i}`).join(' ');
+  assert.ok(longText.length > 700, 'the text is over both limits');
+  const long = await renderScooterAvatar({ env: tight, body: { moment: 'final_summary', text: longText, clipTags: ['final-summary'] } });
+  assert.equal(long.httpStatus, 200); assert.equal(long.body.route, 'recorded'); assert.equal(long.body.clips[0].id, 'final-summary');
+  // The same limits still stop a paid render before any provider is called.
+  const paid = { ...paidKeys, ...tight, PL_CLIPS: fakeBucket(), AVATAR_PAID_VIDEO_ENABLED: 'true' };
+  const tooLong = await renderScooterAvatar({ env: paid, body: { moment: 'final_summary', text: longText, audioUrl: 'https://example.com/a.mp3' }, fetchImpl: p.fetchImpl, onBeforePaidCall: () => { refused += 1; return null; } });
+  assert.equal(tooLong.httpStatus, 400); assert.equal(tooLong.body.status, 'invalid_avatar_request');
+  assert.equal(refused, 0, 'no paid-call slot is taken'); assert.deepEqual(p.calls.other, []);
+  // A request with no known moment is refused before any clip is read.
+  const noMoment = await renderScooterAvatar({ env: tight, body: { moment: 'anything', text: 'Hello.', clipTags: ['final-summary'] } });
+  assert.equal(noMoment.httpStatus, 400);
 }
 
 

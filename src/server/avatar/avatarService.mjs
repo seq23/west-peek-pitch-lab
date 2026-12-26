@@ -41,11 +41,12 @@ export function validateAvatarRequest(body = {}, env = {}) {
   const maxSeconds = Math.min(globalMaxSeconds, momentMaxSeconds);
   const errors = {};
   if (!ALLOWED_MOMENTS.has(moment)) errors.moment = `moment must be one of: ${Array.from(ALLOWED_MOMENTS).join(', ')}`;
+  const shapeOk = !errors.moment && Boolean(text || audioUrl);
   if (!text && !audioUrl) errors.text = 'text or audioUrl is required.';
   if (text.length > maxChars) errors.text = `text exceeds AVATAR_MAX_SCRIPT_CHARS (${maxChars}).`;
   const estimatedSeconds = estimateSeconds(text || 'audio supplied for generated talking avatar');
   if (estimatedSeconds > maxSeconds) errors.estimatedSeconds = `estimated video length ${estimatedSeconds}s exceeds AVATAR_MAX_VIDEO_SECONDS (${maxSeconds}s).`;
-  return { ok: Object.keys(errors).length === 0, errors, value: { text, moment, audioUrl, estimatedSeconds, maxChars, maxSeconds } };
+  return { ok: Object.keys(errors).length === 0, shapeOk, errors, value: { text, moment, audioUrl, estimatedSeconds, maxChars, maxSeconds } };
 }
 
 function didConfigured(env = {}) {
@@ -188,7 +189,8 @@ function providerId(raw = {}) {
 // returns a response to refuse (limit reached) or null to go ahead. The free routes never call it.
 export async function renderScooterAvatar({ env = {}, body = {}, fetchImpl = fetch, identity = SCOOTER_MEDIA_IDENTITY, onBeforePaidCall = null } = {}) {
   const validation = validateAvatarRequest(body, env);
-  if (!validation.ok) return { ok: false, httpStatus: 400, body: { status: 'invalid_avatar_request', avatarReady: false, errors: validation.errors } };
+  const invalid = () => ({ ok: false, httpStatus: 400, body: { status: 'invalid_avatar_request', avatarReady: false, errors: validation.errors } });
+  if (!validation.shapeOk) return invalid();
   const status = getAvatarStatus(env, identity);
   if (!status.configured) return unavailable('No Scooter recorded clip or paid avatar provider is available. No fake avatar video was generated.', { provider: status.provider, providerReadiness: status.providerReadiness, staticFallback: true, degradedMode: true });
   const errors = [];
@@ -200,6 +202,8 @@ export async function renderScooterAvatar({ env = {}, body = {}, fetchImpl = fet
       if (clips.length) return { ok: true, httpStatus: 200, body: { status: 'avatar_clip_ready', avatarReady: true, route: 'recorded', provider: 'recorded', moment: validation.value.moment, clips, clipTag: clips[0].tag, clipUrl: clips[0].url, disclosure: status.disclosure } };
       continue;
     }
+    // The length limits cap what a paid provider bills for. A recorded clip never speaks this text, so they start here.
+    if (!validation.ok) return invalid();
     if (status.requestLevelCostGuard.renderFinalSummaryOnly && validation.value.moment !== 'final_summary') {
       return { ok: false, httpStatus: 429, body: { status: 'avatar_blocked_by_cost_guard', avatarReady: false, reason: 'Dynamic avatar render is restricted to final_summary by cost guard.', staticFallback: true } };
     }

@@ -23,7 +23,7 @@ import { syncProfileCapture, flushPendingProfileLead, describeCaptureStatus, dro
 import { NETWORK_OPT_IN_FIELD, NETWORK_OPT_IN_VALUE } from './networkOptIn.mjs';
 import { prepareLeadSession } from './leadSession.mjs';
 import { profileFormHtml } from './profileFormMarkup.mjs';
-import { revealCurrentStep } from './stepScroll.mjs';
+import { revealCurrentStep, scrollStepHeadingIntoView } from './stepScroll.mjs';
 function loadAnswers() { return loadJson(STORAGE_ANSWERS_KEY, {}); }
 function saveAnswers(answers) { saveJson(STORAGE_ANSWERS_KEY, answers); }
 function loadProfile() { return loadJson(STORAGE_PROFILE_KEY, {}); }
@@ -185,8 +185,15 @@ function hydrateDeckContext(onContinue) {
   });
 }
 
+// The step is kept on this history entry, so Back from the review card, or a refresh, returns to it.
+function savedStep() {
+  const step = window.history.state?.pitchStep;
+  return Number.isInteger(step) ? Math.min(Math.max(step, 0), PITCH_QUESTIONS.length - 1) : 0;
+}
+
 function renderStep(root, state, { scroll = false } = {}) {
   root.hidden = false;
+  window.history.replaceState({ ...window.history.state, pitchStep: state.index }, '');
   const question = PITCH_QUESTIONS[state.index];
   const answer = state.answers[question.id] || '';
   const isLast = state.index === PITCH_QUESTIONS.length - 1;
@@ -208,7 +215,7 @@ function renderComplete(root, answers) {
   const validation = validatePitchAnswers(answers);
   const card = createLocalDraftStoryCard(answers);
   updateScooter(SCOOTER_COMPANION_STATES.story_text_ready, 'Your Founder Story Card draft is ready. Review it, sharpen it, and practice it out loud before sharing.');
-  root.innerHTML = `<section class="practice-flow complete" aria-labelledby="practice-complete-title"><p class="eyebrow">Practice complete</p><h2 id="practice-complete-title" data-scooter-step="Your Founder Story Card is ready. Read it first.">Your Founder Story Card is ready to review.</h2><p>${escapeHtml(card.notice)}</p><div class="actions"><button type="button" class="button secondary" data-edit>Edit answers</button><a class="button primary" href="/story-card">Review my Founder Story Card</a></div><p class="answer-privacy">Sharing remains separate and consent-gated. You can copy the card and leave without sending anything to West Peek.</p></section>`;
+  root.innerHTML = `<section class="practice-flow complete" aria-labelledby="practice-complete-title"><p class="eyebrow">Practice complete</p><h2 id="practice-complete-title" data-scooter-step="Your Founder Story Card is ready. Read it first.">Your Founder Story Card is ready to review.</h2><p>${escapeHtml(card.notice)}</p><div class="actions"><button type="button" class="button secondary" data-edit>Edit answers</button><a class="button primary" href="/story-card#your-card">Review my Founder Story Card</a></div><p class="answer-privacy">Sharing remains separate and consent-gated. You can copy the card and leave without sending anything to West Peek.</p></section>`;
   if (!validation.ok) root.querySelector('p').textContent = 'Some required answers still need more detail.';
   root.querySelector('[data-edit]')?.addEventListener('click', () => renderStep(root, { index: 0, answers }, { scroll: true }));
 }
@@ -219,7 +226,7 @@ export function hydratePracticeFlow() {
   if (!root || !gate) return;
   const answers = loadAnswers();
   updateStoryPreview(answers);
-  const beginQuestions = (opts) => renderStep(root, { index: 0, answers }, opts);
+  const beginQuestions = (opts) => renderStep(root, { index: savedStep(), answers }, opts);
   renderProfileGate(gate, () => hydrateDeckContext(beginQuestions));
   flushPendingProfileLead().then((status) => { if (status) showProfileSyncStatus(status.ok ? 'synced' : (status.rejected ? 'rejected' : 'pending'), describeCaptureStatus(status)); }).catch(() => { /* stays queued for the next visit */ });
 }
@@ -234,6 +241,18 @@ export function hydrateStoryCard() {
   root.innerHTML = renderCardHtml(card);
   root.querySelector('[data-copy-local-card]')?.addEventListener('click', async () => { const copy = await copyTextToClipboard(formatStoryCardForClipboard(card, { title: 'Founder Story Card', storyStrengthSignals: card.storyStrengthSignals || [] })); const status = root.querySelector('[data-local-copy-status]'); if (status) status.textContent = copy.ok ? 'Copied.' : copy.reason; });
   } finally { layout?.classList.add('is-ready'); } // panels below stay hidden until the card has its final height
+  showLocalCard(root);
+}
+
+// "Review my Founder Story Card" lands on the card itself: open, its heading focused and in view. A plain
+// visit to /story-card keeps it folded under Generate.
+function showLocalCard(root) {
+  const details = root.closest('[data-local-card-details]');
+  if (window.location.hash !== '#your-card' || !details) return;
+  details.open = true;
+  const heading = details.querySelector('#local-card-title');
+  const reveal = () => window.requestAnimationFrame(() => { heading.focus({ preventScroll: true }); scrollStepHeadingIntoView(heading); });
+  if (document.readyState === 'complete') reveal(); else window.addEventListener('load', reveal, { once: true });
 }
 
 function loadRehearsalTakes() { return loadJson(STORAGE_REHEARSAL_TAKES_KEY, { takes: [] }); }

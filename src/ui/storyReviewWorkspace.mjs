@@ -14,7 +14,7 @@ export function renderStoryReviewWorkspace() {
       </section>
       <details class="story-review-main story-card-stage" data-local-card-details>
         <summary class="local-card-summary"><span>Your working story</span><small>The version built from your answers. Tap to read or copy it.</small></summary>
-        <div class="workspace-heading"><h2 id="local-card-title">Founder Story Card</h2><p>This is the story you built with Scooter. The AI-enhanced version above sharpens it.</p></div>
+        <div class="workspace-heading"><h2 id="local-card-title" tabindex="-1">Founder Story Card</h2><p>This is the story you built with Scooter. The AI-enhanced version above sharpens it.</p></div>
         <div data-story-card-root><p class="phase-note">Answer the practice questions to create your Founder Story Card.</p></div>
       </details>
       <section class="practice-out-loud-panel" aria-labelledby="practice-out-loud-title">

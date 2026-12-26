@@ -78,7 +78,8 @@ export function mountCallWindow(doc = document) {
   // kind: welcome | verdict | goodbye. Give clipUrls (his recorded clips, in order) or one clipUrl.
   // Resolves 'playing' (the first clip that could play started) | 'needs_press' | 'failed' (no clip played).
   // The caller keeps its written text whatever this returns; the rest of the sequence plays on afterwards.
-  function play({ kind, clipUrl, clipUrls, ctx: given, onClip }) {
+  // onResult hears the same answer, and again after a press on Hear Scooter, so the caller's words stay true.
+  function play({ kind, clipUrl, clipUrls, ctx: given, onClip, onResult }) {
     if (given) ctx = given;
     const urls = (Array.isArray(clipUrls) && clipUrls.length ? clipUrls : [clipUrl]).filter((u) => typeof u === 'string' && u);
     const mine = ++session;
@@ -112,7 +113,7 @@ export function mountCallWindow(doc = document) {
         let result;
         try { result = await playClip(urls[i]); } catch {
           stopMeter(); stopMeter = () => {}; fadeOut(); moment.pause?.();
-          if (hello && live()) { hello.hidden = false; hello.onclick = () => { hello.hidden = true; play({ kind, clipUrls: urls.slice(i), onClip }); }; }
+          if (hello && live()) { hello.hidden = false; hello.onclick = () => { hello.hidden = true; play({ kind, clipUrls: urls.slice(i), onClip, onResult }); }; }
           settle('needs_press'); return;
         }
         if (result === 'ended' && i < urls.length - 1 && live()) { fadeOut(); setState('listening'); await wait(CLIP_GAP_MS); }
@@ -120,6 +121,7 @@ export function mountCallWindow(doc = document) {
       if (!started) settle('failed');
       finish();
     })();
+    first.then((result) => onResult?.(result)).catch(() => { /* a note must never stop the clip */ });
     return first;
   }
 
