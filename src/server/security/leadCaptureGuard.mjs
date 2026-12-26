@@ -16,6 +16,7 @@
 // KV counters are read-then-write, not atomic: a burst can overshoot a limit by a few; Turnstile and
 // the daily ceiling bound the rest.
 
+import { hasNetworkConsent, recordNetworkConsent } from '../network/networkConsent.mjs';
 import { safeCell } from '../network/siteFormIntakeClient.mjs';
 import { jsonResponse, verifySessionToken, readBody, store, clientIp, sha256 } from './paidEndpointGuard.mjs';
 import { validateFounderContact } from '../network/pitchLabHandoffContract.mjs';
@@ -145,25 +146,24 @@ export async function guardPlainFormLead({ request, env = {}, nowMs = Date.now()
   if (form.get(HONEYPOT_FIELD)) return refuse(400, PLAIN.honeypot, { values });
   const founder = founderOf(values);
   if (!validateFounderContact(founder).ok) return refuse(400, PLAIN.invalid, { values });
-  // The founder-network box (her legal call, 23 Dec 2026). A browser sends it only when ticked; the value
-  // must be the exact one the form carries. Not ticked: nothing is stored or sent, so no claim, no counters.
-  if (!values.networkOptIn) return refuse(200, '', { values, notAdded: true });
-
   // No script means no random id from the browser: the same details are the same submission, so a
   // refresh or a second tap is answered from the first one's record.
   const submissionId = `plain-${await sha256(JSON.stringify(Object.values(founder).map((v) => v.toLowerCase())))}`;
   const today = new Date(nowMs).toISOString().slice(0, 10);
   const down = (alarmId, code) => refuse(503, PLAIN.down, { values, alarmId, code });
   if (!limitStoreBound(env)) return down(submissionId, 'LIMITS_UNAVAILABLE');
-  const claimed = await claimSubmission(env, endpoint, submissionId);
+  const claimed = values.networkOptIn
+    ? await claimSubmission(env, endpoint, submissionId)
+    : { ok: true, claim: null };
+  let replay;
   if (!claimed.ok) {
     const { status } = claimed.response;
     if (status === 200 || status === 202) {
       const stored = await claimed.response.clone().json().catch(() => null);
-      return refuse(status, '', { values, received: true, sheet: stored?.sheet });
-    }
-    if (status === 409) return refuse(409, 'Your details are already being saved. Please press the button again in a minute to check.', { values });
-    return down(submissionId, 'LIMITS_UNAVAILABLE');
+      replay = refuse(status, '', { values, received: true, sheet: stored?.sheet });
+      if (await hasNetworkConsent(env, founder.email)) return replay;
+    } else if (status === 409) return refuse(409, 'Your details are already being saved. Please press the button again in a minute to check.', { values });
+    else return down(submissionId, 'LIMITS_UNAVAILABLE');
   }
   const limited = await countAgainstLimits(env, endpoint, '', request, nowMs);
   if (limited) {
@@ -172,6 +172,12 @@ export async function guardPlainFormLead({ request, env = {}, nowMs = Date.now()
     // The per-day ceiling turns away real founders, so it alarms (once a day); one IP's limit does not.
     if (limited.headers.get('retry-after') === '3600') return refuse(429, 'We could not take more sign-ups this way today. Please try again tomorrow, or turn JavaScript on and reload the practice page.', { values, alarmId: `plain-form-daily-ceiling-${today}`, code: 'DAILY_CEILING' });
     return refuse(429, PLAIN.limited, { values });
+  }
+  if (!values.networkOptIn) return refuse(200, '', { values, notAdded: true });
+  // A new explicit yes can restore consent without resending a previously stored lead.
+  if (replay) {
+    if (await recordNetworkConsent(env, founder.email)) return replay;
+    return down(submissionId, 'CONSENT_NOT_RECORDED');
   }
   const body = {
     founder: values,

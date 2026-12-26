@@ -134,6 +134,28 @@ assert.equal(await hasNetworkConsent(H.env, leaver.email), true);
 const { network_opt_in: _leaving, ...leaverUnticked } = leaver;
 await submit(leaverUnticked);
 assert.equal(await hasNetworkConsent(H.env, leaver.email), false, 'unticked: the stored yes no longer counts');
+assert.ok(saved(await submit(leaver)));
+assert.equal(await hasNetworkConsent(H.env, leaver.email), true, 'reticking restores consent');
+assert.equal(H.writes(), 2, 'reticking does not resend the original lead');
+
+for (let i = 0; i < 3; i += 1) {
+  assert.equal((await submit(UNTICKED, { ip: '203.0.113.10' })).status, 200);
+}
+assert.equal((await submit(leaverUnticked, { ip: '203.0.113.10' })).status, 429);
+assert.equal(await hasNetworkConsent(H.env, leaver.email), true, 'rate-limited withdrawal preserves consent');
+
+const unreadableConsent = { ...H.env, PITCH_LAB_LIMITS: {
+  ...H.env.PITCH_LAB_LIMITS,
+  get: async (key) => {
+    if (key.startsWith('pl:netconsent:')) throw new Error('consent read unavailable');
+    return H.env.PITCH_LAB_LIMITS.get(key);
+  }
+} };
+assert.equal((await submit(leaverUnticked, { env: failingConsent })).status, 503);
+assert.equal(await hasNetworkConsent(H.env, leaver.email), true);
+assert.equal((await submit(leaverUnticked, { env: unreadableConsent })).status, 200);
+assert.equal(await hasNetworkConsent(H.env, leaver.email), false, 'withdrawal survives a failed consent read');
+
 // 6f. "On the founder network" only when the sheet row was written; otherwise received, to be reviewed,
 // on the first answer and on a refresh of the same submission.
 H.reset();
