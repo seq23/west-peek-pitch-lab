@@ -42,13 +42,22 @@ export async function recordNetworkConsent(env, email, { at = new Date().toISOSt
 }
 
 // The person has now said no (submitted or shared with the box unticked): a stored yes stops counting.
-// It can only ever take a yes away, so it is safe to call for any caller.
 export async function revokeNetworkConsent(env, email, { at = new Date().toISOString() } = {}) {
-  if (!(await hasNetworkConsent(env, email))) return;
+  if (!normalise(email)) return true;
+  const kv = kvOf(env);
   try {
-    await kvOf(env).put(await keyFor(email), JSON.stringify({ optIn: false, version: NETWORK_OPT_IN_VERSION, at }));
+    const key = await keyFor(email);
+    // A failed read leaves the prior consent unknown. Attempt the withdrawal anyway.
+    const withdrawnOrMissing = await kv.get(key)
+      .then((raw) => raw == null || JSON.parse(String(raw))?.optIn === false)
+      .catch(() => false);
+    if (!withdrawnOrMissing) {
+      await kv.put(key, JSON.stringify({ optIn: false, version: NETWORK_OPT_IN_VERSION, at }));
+    }
+    return true;
   } catch {
     console.error('pitch lab network consent not withdrawn');
+    return false;
   }
 }
 

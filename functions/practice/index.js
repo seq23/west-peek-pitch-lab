@@ -51,7 +51,9 @@ const tryAgain = (status, message, values) => page(status, 'Not sent yet', `<sec
 export async function onRequestPost({ request, env }) {
   const guard = await guardPlainFormLead({ request, env });
   if (!guard.ok && guard.notAdded) {
-    await revokeNetworkConsent(env, guard.values.email);
+    if (!(await revokeNetworkConsent(env, guard.values.email))) {
+      return tryAgain(503, 'We could not save your details just now. Please press the button again in a few minutes.', guard.values);
+    }
     return notAdded();
   }
   let failure = guard.ok ? null : guard;
