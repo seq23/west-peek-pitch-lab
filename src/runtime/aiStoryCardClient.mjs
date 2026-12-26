@@ -89,6 +89,8 @@ async function postJson(path, scriptId) {
 // its own generic line, shown as a caption. A missing clip is skipped; when none plays, the written feedback
 // is the whole reply and the note says so. Never a voice over his photo, never a fake video.
 const TEXT_ONLY_NOTE = 'The written feedback above is Scooter’s full reply. His video clips are not available right now.';
+const PRESS_NOTE = 'Press Hear Scooter in the call window to play his video reply. The written feedback above has the specifics for your pitch.';
+const PLAYED_NOTE = 'This is an AI video of Scooter, recorded once and replayed. The written feedback above has the specifics for your pitch.';
 async function requestAvatarLane(target, scriptId) {
   const status = target.querySelector('[data-avatar-status]');
   const captions = target.querySelector('[data-clip-captions]');
@@ -100,18 +102,31 @@ async function requestAvatarLane(target, scriptId) {
     const call = getCallWindow();
     if (body.route !== 'recorded' || !clips.length || !call) { status.textContent = TEXT_ONLY_NOTE; return; }
     call.root.scrollIntoView({ block: 'center', behavior: 'auto' });
-    // A caption is added only when its own clip starts, so a skipped clip never leaves a line he did not say.
-    const onClip = (url) => {
-      const clip = clips.find((item) => item.url === url);
-      if (!captions || !clip?.line) return;
-      captions.append(Object.assign(document.createElement('li'), { textContent: clip.line }));
+    // A caption belongs to a clip that is playing, or to the one waiting behind Hear Scooter. A waiting line
+    // whose clip never starts is taken back, so no line stays that he did not say.
+    let waiting = null;
+    const addCaption = (clip) => {
+      if (!captions || !clip?.line) return null;
+      const item = Object.assign(document.createElement('li'), { textContent: clip.line });
+      captions.append(item);
       captions.hidden = false;
+      return item;
     };
-    const result = await call.play({ kind: 'verdict', clipUrls: clips.map((clip) => clip.url), onClip });
-    if (result === 'failed') { status.textContent = TEXT_ONLY_NOTE; return; }
-    status.textContent = result === 'needs_press'
-      ? 'Press Hear Scooter in the call window to play his video reply. The written feedback above has the specifics for your pitch.'
-      : 'This is an AI video of Scooter, recorded once and replayed. The written feedback above has the specifics for your pitch.';
+    const dropWaiting = () => { waiting?.item?.remove(); waiting = null; if (captions) captions.hidden = !captions.children.length; };
+    const onClip = (url) => {
+      status.textContent = PLAYED_NOTE;
+      if (waiting?.url === url) { waiting = null; return; }
+      dropWaiting();
+      addCaption(clips.find((item) => item.url === url));
+    };
+    const onResult = (result) => {
+      if (result === 'failed') { dropWaiting(); status.textContent = TEXT_ONLY_NOTE; return; }
+      if (result !== 'needs_press') return;
+      status.textContent = PRESS_NOTE;
+      // Autoplay is refused before anything loads, so the clip behind the button is the first one.
+      waiting = { url: clips[0].url, item: addCaption(clips[0]) };
+    };
+    await call.play({ kind: 'verdict', clipUrls: clips.map((clip) => clip.url), onClip, onResult });
   } catch { status.textContent = TEXT_ONLY_NOTE; }
 }
 
